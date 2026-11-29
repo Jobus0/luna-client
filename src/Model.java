@@ -2326,7 +2326,6 @@ public class Model extends Entity {
 	@Override
 	public void render(int yaw, int sinViewPitch, int cosViewPitch, int sinViewYaw, int cosViewYaw,
 			int relativeX, int relativeY, int relativeZ, int modelId, int farClip, boolean allowPicking) {
-		int projectionScale = ThreeDimensionalCanvas.projectionScale;
 
 		//Initial View Transformation (Camera Space Calculation)
 		int transformedZ = relativeZ * cosViewYaw - relativeX * sinViewYaw >> 16;
@@ -2340,27 +2339,27 @@ public class Model extends Entity {
 			return;
 
 		int transformedX = relativeZ * sinViewYaw + relativeX * cosViewYaw >> 16;
-		int leftLimit = (transformedX - modelRadius) * projectionScale;
+		int leftLimit = transformedX - modelRadius << 9;
 
 		// Frustum Culling (Horizontal/X-Axis)
 		if (leftLimit / maxZ >= Drawable.halfWidthX)
 			return;
 
-		int rightLimit = (transformedX + modelRadius) * projectionScale;
+		int rightLimit = transformedX + modelRadius << 9;
 
 		if (rightLimit / maxZ <= -Drawable.halfWidthX)
 			return;
 
 		int transformedY = relativeY * cosViewPitch - transformedZ * sinViewPitch >> 16;
 		int radiusY = modelRadius * sinViewPitch >> 16;
-		int topLimit = (transformedY + radiusY) * projectionScale;
+		int topLimit = transformedY + radiusY << 9;
 
 		// Frustum Culling (Vertical/Y-Axis)
 		if (topLimit / maxZ <= -Drawable.halfHeightY)
 			return;
 
 		int bottomLimit = radiusY + (super.height * cosViewPitch >> 16);
-		int bottomBound = (transformedY - bottomLimit) * projectionScale;
+		int bottomBound = transformedY - bottomLimit << 9;
 
 		if (bottomBound / maxZ >= Drawable.halfHeightY)
 			return;
@@ -2441,8 +2440,8 @@ public class Model extends Entity {
 			projectedZ[v] = vZ - depthZ;
 
 			if (vZ >= 50) {
-				projectedX[v] = screenCenterX + vX * projectionScale / vZ;
-				projectedY[v] = screenCenterY + vY * projectionScale / vZ;
+				projectedX[v] = screenCenterX + (vX << 9) / vZ;
+				projectedY[v] = screenCenterY + (vY << 9) / vZ;
 			} else {
 				projectedX[v] = -5000;
 				needsClipping = true;
@@ -2759,7 +2758,6 @@ public class Model extends Entity {
 	 * @param faceId The index of the face to clip and draw.
 	 */
 	public void clipAndDrawFace(int faceId) {
-		int projectionScale = ThreeDimensionalCanvas.projectionScale;
 		int centerX = ThreeDimensionalCanvas.halfParentWidth;
 		int centerY = ThreeDimensionalCanvas.halfParentHeight;
 		int clippedCount = 0;
@@ -2786,14 +2784,14 @@ public class Model extends Entity {
 
 			if (zC >= NEAR_PLANE) { //Edge A-C crosses near plane
 				int lerpRatio = (NEAR_PLANE - zA) * reciprocalTable[zC - zA];
-				clippedProjectedX[clippedCount] = centerX + (xA + ((cameraX[vC] - xA) * lerpRatio >> 16)) * projectionScale / NEAR_PLANE;
-				clippedProjectedY[clippedCount] = centerY + (yA + ((cameraY[vC] - yA) * lerpRatio >> 16)) * projectionScale / NEAR_PLANE;
+				clippedProjectedX[clippedCount] = centerX + (xA + ((cameraX[vC] - xA) * lerpRatio >> 16) << 9) / NEAR_PLANE;
+				clippedProjectedY[clippedCount] = centerY + (yA + ((cameraY[vC] - yA) * lerpRatio >> 16) << 9) / NEAR_PLANE;
 				clippedVertexColors[clippedCount++] = colorA + ((faceColorsC[faceId] - colorA) * lerpRatio >> 16);
 			}
 			if (zB >= NEAR_PLANE) {
 				int lerpRatio = (NEAR_PLANE - zA) * reciprocalTable[zB - zA];
-				clippedProjectedX[clippedCount] = centerX + (xA + ((cameraX[vB] - xA) * lerpRatio >> 16)) * projectionScale / NEAR_PLANE;
-				clippedProjectedY[clippedCount] = centerY + (yA + ((cameraY[vB] - yA) * lerpRatio >> 16)) * projectionScale / NEAR_PLANE;
+				clippedProjectedX[clippedCount] = centerX + (xA + ((cameraX[vB] - xA) * lerpRatio >> 16) << 9) / NEAR_PLANE;
+				clippedProjectedY[clippedCount] = centerY + (yA + ((cameraY[vB] - yA) * lerpRatio >> 16) << 9) / NEAR_PLANE;
 				clippedVertexColors[clippedCount++] = colorA + ((faceColorsB[faceId] - colorA) * lerpRatio >> 16);
 			}
 		}
@@ -2809,14 +2807,14 @@ public class Model extends Entity {
 			int colorB = faceColorsB[faceId];
 			if (zA >= NEAR_PLANE) {
 				int lerpRatio = (NEAR_PLANE - zB) * reciprocalTable[zA - zB];
-				clippedProjectedX[clippedCount] = centerX + (xB + ((cameraX[vA] - xB) * lerpRatio >> 16)) * projectionScale / NEAR_PLANE;
-				clippedProjectedY[clippedCount] = centerY + (yB + ((cameraY[vA] - yB) * lerpRatio >> 16)) * projectionScale / NEAR_PLANE;
+				clippedProjectedX[clippedCount] = centerX + (xB + ((cameraX[vA] - xB) * lerpRatio >> 16) << 9) / NEAR_PLANE;
+				clippedProjectedY[clippedCount] = centerY + (yB + ((cameraY[vA] - yB) * lerpRatio >> 16) << 9) / NEAR_PLANE;
 				clippedVertexColors[clippedCount++] = colorB + ((faceColorsA[faceId] - colorB) * lerpRatio >> 16);
 			}
 			if (zC >= NEAR_PLANE) {
 				int lerpRatio = (NEAR_PLANE - zB) * reciprocalTable[zC - zB];
-				clippedProjectedX[clippedCount] = centerX + (xB + ((cameraX[vC] - xB) * lerpRatio >> 16)) * projectionScale / NEAR_PLANE;
-				clippedProjectedY[clippedCount] = centerY + (yB + ((cameraY[vC] - yB) * lerpRatio >> 16)) * projectionScale / NEAR_PLANE;
+				clippedProjectedX[clippedCount] = centerX + (xB + ((cameraX[vC] - xB) * lerpRatio >> 16) << 9) / NEAR_PLANE;
+				clippedProjectedY[clippedCount] = centerY + (yB + ((cameraY[vC] - yB) * lerpRatio >> 16) << 9) / NEAR_PLANE;
 				clippedVertexColors[clippedCount++] = colorB + ((faceColorsC[faceId] - colorB) * lerpRatio >> 16);
 			}
 		}
@@ -2832,14 +2830,14 @@ public class Model extends Entity {
 			int colorC = faceColorsC[faceId];
 			if (zB >= NEAR_PLANE) {
 				int lerpRatio = (NEAR_PLANE - zC) * reciprocalTable[zB - zC];
-				clippedProjectedX[clippedCount] = centerX + (xC + ((cameraX[vB] - xC) * lerpRatio >> 16)) * projectionScale / NEAR_PLANE;
-				clippedProjectedY[clippedCount] = centerY + (yC + ((cameraY[vB] - yC) * lerpRatio >> 16)) * projectionScale / NEAR_PLANE;
+				clippedProjectedX[clippedCount] = centerX + (xC + ((cameraX[vB] - xC) * lerpRatio >> 16) << 9) / NEAR_PLANE;
+				clippedProjectedY[clippedCount] = centerY + (yC + ((cameraY[vB] - yC) * lerpRatio >> 16) << 9) / NEAR_PLANE;
 				clippedVertexColors[clippedCount++] = colorC + ((faceColorsB[faceId] - colorC) * lerpRatio >> 16);
 			}
 			if (zA >= NEAR_PLANE) {
 				int lerpRatio = (NEAR_PLANE - zC) * reciprocalTable[zA - zC];
-				clippedProjectedX[clippedCount] = centerX + (xC + ((cameraX[vA] - xC) * lerpRatio >> 16)) * projectionScale / NEAR_PLANE;
-				clippedProjectedY[clippedCount] = centerY + (yC + ((cameraY[vA] - yC) * lerpRatio >> 16)) * projectionScale / NEAR_PLANE;
+				clippedProjectedX[clippedCount] = centerX + (xC + ((cameraX[vA] - xC) * lerpRatio >> 16) << 9) / 50;
+				clippedProjectedY[clippedCount] = centerY + (yC + ((cameraY[vA] - yC) * lerpRatio >> 16) << 9) / 50;
 				clippedVertexColors[clippedCount++] = colorC + ((faceColorsA[faceId] - colorC) * lerpRatio >> 16);
 			}
 		}

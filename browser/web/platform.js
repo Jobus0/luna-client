@@ -8,7 +8,6 @@
     let notifiedWidth = -1, notifiedHeight = -1;
     const canvas = document.getElementById('game');
     const container = document.getElementById('game-container');
-    const touchCameraEnabled = window.matchMedia('(pointer: coarse)').matches;
     const littleEndian = new Uint8Array(new Uint32Array([0x01020304]).buffer)[0] === 4;
     let input;
     let bound = false;
@@ -128,60 +127,6 @@
 
     function send(type, x = 0, y = 0, key = 0, character = 0) {
         if (input) input(type, x, y, key, character);
-    }
-
-    function bindCameraPinch(isGameView) {
-        const zoomStepsPerDoubling = 256 / 25;
-        const listenerOptions = {passive: false};
-        let pinching = false;
-        let pinchSpan = 0;
-        const span = (first, second) => Math.max(12,
-            Math.hypot(second.clientX - first.clientX, second.clientY - first.clientY));
-
-        function endPinch(event) {
-            if (!pinching) return;
-            event.preventDefault();
-            pinchSpan = 0;
-            pinching = event.targetTouches.length > 0;
-        }
-
-        canvas.addEventListener('touchstart', event => {
-            if (pinching) {
-                endPinch(event);
-                return;
-            }
-            if (!event.cancelable || event.touches.length !== 2 || event.targetTouches.length !== 2) return;
-            const first = event.targetTouches[0], second = event.targetTouches[1];
-            if (!isGameView(...point(first)) || !isGameView(...point(second))) return;
-            event.preventDefault();
-            pinchSpan = span(first, second);
-            pinching = true;
-        }, listenerOptions);
-
-        canvas.addEventListener('touchmove', event => {
-            if (!pinching) return;
-            event.preventDefault();
-            if (event.touches.length !== 2 || event.targetTouches.length !== 2) {
-                pinchSpan = 0;
-                return;
-            }
-            if (!pinchSpan) return;
-            const first = event.targetTouches[0], second = event.targetTouches[1];
-            const distance = span(first, second);
-            if (!isGameView(...point(first)) || !isGameView(...point(second))) {
-                pinchSpan = distance;
-                return;
-            }
-            const steps = Math.trunc(Math.log2(distance / pinchSpan) * zoomStepsPerDoubling);
-            if (!steps) return;
-            pinchSpan *= 2 ** (steps / zoomStepsPerDoubling);
-            const x = (first.clientX + second.clientX) / 2, y = (first.clientY + second.clientY) / 2;
-            window.LunaPerformance?.input(event.timeStamp, 11);
-            send(11, ...point({clientX: x, clientY: y}), 0, steps);
-        }, listenerOptions);
-
-        canvas.addEventListener('touchend', endPinch, listenerOptions);
-        canvas.addEventListener('touchcancel', endPinch, listenerOptions);
     }
 
     function key(event, pressed) {
@@ -507,7 +452,7 @@
         unlockAudio() { unlockAudioContext(); },
         playEffect,
         stopEffects,
-        bind(width, height, handler, isGameView) {
+        bind(width, height, handler) {
             input = handler;
             if (bound) return;
             bound = true;
@@ -529,7 +474,6 @@
             window.addEventListener('blur', () => send(3));
             canvas.addEventListener('keydown', event => key(event, true));
             canvas.addEventListener('keyup', event => key(event, false));
-            if (touchCameraEnabled) bindCameraPinch(isGameView);
             canvas.addEventListener('wheel', event => {
                 if (event.ctrlKey || event.metaKey) return;
                 const pixels = event.deltaY * (event.deltaMode === 1 ? 16 : event.deltaMode === 2 ? HEIGHT : 1);
@@ -543,7 +487,6 @@
             document.addEventListener('visibilitychange', () => send(document.hidden ? 3 : 10));
             send(8, requestedResizable ? 1 : 0);
         },
-        touchCameraEnabled() { return touchCameraEnabled; },
         initialMode() { return requestedResizable ? 1 : 0; },
         isResizable() { return resizable; },
         availableWidth,

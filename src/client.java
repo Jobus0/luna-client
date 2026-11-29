@@ -852,25 +852,6 @@ public class client extends JagApplet {
     }
 
     /**
-     * Reserves pinch zoom for the interactive game view, clear of panels and modal interfaces.
-     */
-    boolean canPinchZoomAt(int x, int y) {
-        return SceneGraph.touchCameraActive() && isLoggedIn && loadingStage == 2 && !mapLoading
-                && !aBoolean1211 && !isContextMenuActive && anInt1053 == -1 && anInt1169 == -1
-                && layout.isInViewport(x, y);
-    }
-
-    void adjustTouchCameraZoom(int steps) {
-        int previous = SceneGraph.touchCameraZoom();
-        int zoom = Math.clamp(previous + steps * 25, ClientConfiguration.MIN_TOUCH_CAMERA_ZOOM,
-                ClientConfiguration.MAX_TOUCH_CAMERA_ZOOM);
-        if (zoom != previous) {
-            SceneGraph.setTouchCameraZoom(zoom);
-            saveClientPreference("touchCameraZoomLevel", zoom);
-        }
-    }
-
-    /**
      * Applies a window resize reported by the AWT thread, on the game thread.
      * The size is the drawable area inside the borders and title bar, not the outer window size.
      */
@@ -11349,9 +11330,8 @@ public class client extends JagApplet {
             opcode = -1;
         i1 = j2;
         if (k >= 50) {
-            int projection = SceneGraph.viewportProjectionScale(aBoolean1211);
-            anInt932 = ThreeDimensionalCanvas.halfParentWidth + i * projection / k;
-            anInt933 = ThreeDimensionalCanvas.halfParentHeight + i1 * projection / k;
+            anInt932 = ThreeDimensionalCanvas.halfParentWidth + (i << 9) / k;
+            anInt933 = ThreeDimensionalCanvas.halfParentHeight + (i1 << 9) / k;
             return;
         } else {
             anInt932 = -1;
@@ -12280,9 +12260,8 @@ public class client extends JagApplet {
             if (customCameraActive[4] && cameraAmplitude[4] + 128 > j)
                 j = cameraAmplitude[4] + 128;
             int l = anInt1252 + anInt1255 & 0x7ff;
-            updateCamera94(getFloorDrawHeight(thisPlayer.unitY, thisPlayer.unitX, plane)
-                    - SceneGraph.playerCameraFollowHeight(), anInt1262, j,
-                    SceneGraph.playerCameraOrbitDistance(600 + j * 3), l, anInt1263, (byte) -103);
+            updateCamera94(getFloorDrawHeight(((Actor) (thisPlayer)).unitY, ((Actor) (thisPlayer)).unitX,
+                    plane) - 50, anInt1262, j, 600 + j * 3, l, anInt1263, (byte) -103);
         }
         int k;
         if (!aBoolean1211) {
@@ -12360,7 +12339,7 @@ public class client extends JagApplet {
         boolean parallel = ParallelRasterizer.isActive();
         try {
             try {
-                sceneGraph.method280(anInt1216, renderPlane, 0, anInt1217, anInt1218, anInt1220, anInt1219, aBoolean1211);
+                sceneGraph.method280(anInt1216, renderPlane, 0, anInt1217, anInt1218, anInt1220, anInt1219);
             } finally {
                 ParallelRasterizer.end();
             }
@@ -12371,7 +12350,7 @@ public class client extends JagApplet {
             Drawable.clearScreen();
             Model.hoveredCount = 0;
             System.err.println("Parallel rasterization failed; using the serial renderer: " + exception);
-            sceneGraph.method280(anInt1216, renderPlane, 0, anInt1217, anInt1218, anInt1220, anInt1219, aBoolean1211);
+            sceneGraph.method280(anInt1216, renderPlane, 0, anInt1217, anInt1218, anInt1220, anInt1219);
         }
     }
 

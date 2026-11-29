@@ -6,8 +6,6 @@ import java.util.Arrays;
 import java.util.LinkedHashMap;
 import java.util.Map;
 
-import luna.ClientConfiguration;
-
 public class SceneGraph {
 
 	/**
@@ -21,16 +19,6 @@ public class SceneGraph {
 	private static final int CLASSIC_SCENE_RADIUS = 25;
 	private static final int CLASSIC_FAR_CLIP = 3500;
 	private static final int MAX_TERRAIN_RADIUS = 52;
-	private static final int REFERENCE_VIEWPORT_HEIGHT = 334;
-	private static final int ORBIT_ADJUSTMENT_HEIGHT = 100;
-	private static final int ORBIT_ADJUSTMENT_DIVISOR = ORBIT_ADJUSTMENT_HEIGHT * 4;
-	private static final int CLASSIC_CAMERA_FOLLOW_HEIGHT = 50;
-	private static final int WIDEST_REFERENCE_PROJECTION = referenceProjection(ClientConfiguration.MIN_TOUCH_CAMERA_ZOOM);
-	private static boolean touchCameraEnabled;
-	private static int touchCameraZoom;
-	private static int touchProjectionScale = ThreeDimensionalCanvas.CLASSIC_PROJECTION_SCALE;
-	private static int touchFollowHeight;
-	private static int touchOrbitAdjustment;
 	private static int terrainDrawRadius = CLASSIC_SCENE_RADIUS;
 	private static int terrainFarClip = CLASSIC_FAR_CLIP;
 	private static int resizableDrawDistanceIncrease = Math.max(0,
@@ -124,7 +112,6 @@ public class SceneGraph {
 			[CLASSIC_SCENE_RADIUS * 2 + 1][CLASSIC_SCENE_RADIUS * 2 + 1];
 	public static boolean aBooleanArrayArray507[][];
 	private static boolean[][][][] objectVisibilityTables = aBooleanArrayArrayArrayArray506;
-	private static boolean[][][][] wideObjectVisibilityTables;
 	private static boolean[][] objectVisibility;
 	public static int anInt508;
 	public static int anInt509;
@@ -172,7 +159,6 @@ public class SceneGraph {
 		aClass6_492 = null;
 		aBooleanArrayArrayArrayArray506 = null;
 		objectVisibilityTables = null;
-		wideObjectVisibilityTables = null;
 		objectVisibility = null;
 		visibilityHeights = null;
 		resizableVisibility = false;
@@ -1012,7 +998,6 @@ public class SceneGraph {
 			visibilityBelow = below;
 			visibilityAbove = above;
 			objectVisibilityTables = null;
-			wideObjectVisibilityTables = null;
 			extendedVisibilityCache.clear();
 		}
 		int extraTiles = Math.max(0, Math.min(distanceIncrease,
@@ -1020,54 +1005,32 @@ public class SceneGraph {
 		terrainDrawRadius = CLASSIC_SCENE_RADIUS + extraTiles;
 		terrainFarClip = CLASSIC_FAR_CLIP + extraTiles * 128;
 		resizableVisibility = resizable;
-		touchOrbitAdjustment = Math.clamp(height - REFERENCE_VIEWPORT_HEIGHT, 0, ORBIT_ADJUSTMENT_HEIGHT);
-		if (touchCameraEnabled) updateTouchProjection();
 		anInt510 = 0;
 		anInt511 = 0;
 		anInt512 = width;
 		anInt513 = height;
 		anInt508 = width / 2;
 		anInt509 = height / 2;
-		selectVisibilityTables();
-	}
-
-	private static boolean usesWideVisibility() {
-		return touchCameraActive() && touchProjectionScale < ThreeDimensionalCanvas.CLASSIC_PROJECTION_SCALE;
-	}
-
-	private static void selectVisibilityTables() {
-		boolean wide = usesWideVisibility();
-		int projection = wide ? projectionAtHeight(WIDEST_REFERENCE_PROJECTION, visibilityHeight)
-				: ThreeDimensionalCanvas.CLASSIC_PROJECTION_SCALE;
-		boolean[][][][] objectTables = wide ? wideObjectVisibilityTables : objectVisibilityTables;
-		if (objectTables == null) {
-			objectTables = buildVisibilityTable(visibilityHeights, visibilityBelow, visibilityAbove,
-					CLASSIC_SCENE_RADIUS, CLASSIC_FAR_CLIP, projection);
-			if (wide) wideObjectVisibilityTables = objectTables;
-			else objectVisibilityTables = objectTables;
+		if (objectVisibilityTables == null)
+			objectVisibilityTables = buildVisibilityTable(ai, below, above, CLASSIC_SCENE_RADIUS, CLASSIC_FAR_CLIP);
+		if (extraTiles == 0) {
+			aBooleanArrayArrayArrayArray506 = objectVisibilityTables;
+		} else {
+			boolean[][][][] tables = extendedVisibilityCache.get(extraTiles);
+			if (tables == null) {
+				tables = buildVisibilityTable(ai, below, above, terrainDrawRadius, terrainFarClip);
+				if (extendedVisibilityCache.size() == 2)
+					extendedVisibilityCache.remove(extendedVisibilityCache.keySet().iterator().next());
+				extendedVisibilityCache.put(extraTiles, tables);
+			}
+			aBooleanArrayArrayArrayArray506 = tables;
 		}
-		if (terrainDrawRadius == CLASSIC_SCENE_RADIUS) {
-			aBooleanArrayArrayArrayArray506 = objectTables;
-			return;
-		}
-
-		int key = wide ? terrainDrawRadius + MAX_TERRAIN_RADIUS : terrainDrawRadius;
-		boolean[][][][] tables = extendedVisibilityCache.get(key);
-		if (tables == null) {
-			tables = buildVisibilityTable(visibilityHeights, visibilityBelow, visibilityAbove,
-					terrainDrawRadius, terrainFarClip, projection);
-			if (extendedVisibilityCache.size() == 2)
-				extendedVisibilityCache.remove(extendedVisibilityCache.keySet().iterator().next());
-			extendedVisibilityCache.put(key, tables);
-		}
-		aBooleanArrayArrayArrayArray506 = tables;
 	}
 
 	/**
 	 * Precomputes the same visibility samples for a chosen tile radius and depth.
-	 * Samples a conservative projection so each range of zoom levels can reuse the table.
 	 */
-	private static boolean[][][][] buildVisibilityTable(int[] ai, int i, int j, int radius, int farClip, int projection) {
+	private static boolean[][][][] buildVisibilityTable(int[] ai, int i, int j, int radius, int farClip) {
 		int visibilitySize = radius * 2 + 1;
 		boolean[][][][] visibility = new boolean[8][32][visibilitySize][visibilitySize];
 		boolean aflag[][][][] = new boolean[9][32][visibilitySize + 2][visibilitySize + 2];
@@ -1085,7 +1048,7 @@ public class SceneGraph {
 						int j4 = k3 * 128;
 						boolean flag1 = false;
 						for (int l4 = -i; l4 <= j; l4 += 128) {
-							if (!method278(j4, l3, anInt444, ai[i2] + l4, farClip, projection))
+							if (!method278(j4, l3, anInt444, ai[i2] + l4, farClip))
 								continue;
 							flag1 = true;
 							break;
@@ -1135,10 +1098,10 @@ public class SceneGraph {
 	}
 
 	public static boolean method278(int i, int j, int k, int l) {
-		return method278(i, j, k, l, terrainFarClip, ThreeDimensionalCanvas.CLASSIC_PROJECTION_SCALE);
+		return method278(i, j, k, l, terrainFarClip);
 	}
 
-	private static boolean method278(int i, int j, int k, int l, int farClip, int projection) {
+	private static boolean method278(int i, int j, int k, int l, int farClip) {
 		int i1 = i * anInt475 + j * anInt476 >> 16;
 		int j1 = i * anInt476 - j * anInt475 >> 16;
 		if (k != 0)
@@ -1147,8 +1110,8 @@ public class SceneGraph {
 		int l1 = l * anInt474 - j1 * anInt473 >> 16;
 		if (k1 < 50 || k1 > farClip)
 			return false;
-		int i2 = anInt508 + i1 * projection / k1;
-		int j2 = anInt509 + l1 * projection / k1;
+		int i2 = anInt508 + (i1 << 9) / k1;
+		int j2 = anInt509 + (l1 << 9) / k1;
 		return i2 >= anInt510 && i2 <= anInt512 && j2 >= anInt511 && j2 <= anInt513;
 	}
 
@@ -1165,72 +1128,7 @@ public class SceneGraph {
 		}
 	}
 
-	static void enableTouchCamera() {
-		touchCameraEnabled = true;
-		setTouchCameraZoom(ClientConfiguration.get().touchCameraZoomLevel());
-	}
-
-	static boolean touchCameraActive() {
-		return touchCameraEnabled && resizableVisibility;
-	}
-
-	static int viewportProjectionScale(boolean scriptedCamera) {
-		return touchCameraActive() && !scriptedCamera ? touchProjectionScale
-				: ThreeDimensionalCanvas.CLASSIC_PROJECTION_SCALE;
-	}
-
-	static int touchCameraZoom() {
-		return touchCameraZoom;
-	}
-
-	static void setTouchCameraZoom(int zoom) {
-		boolean wasWide = usesWideVisibility();
-		touchCameraZoom = zoom;
-		touchFollowHeight = 25 + 25 * zoom / 256;
-		updateTouchProjection();
-		if (visibilityHeights != null && wasWide != usesWideVisibility()) selectVisibilityTables();
-	}
-
-	/**
-	 * Keeps the selected lens consistent as the resizable viewport changes height.
-	 */
-	private static void updateTouchProjection() {
-		touchProjectionScale = projectionAtHeight(referenceProjection(touchCameraZoom), visibilityHeight);
-	}
-
-	private static int referenceProjection(int zoom) {
-		return (int) Math.pow(2, 7 + zoom / 256.0);
-	}
-
-	private static int projectionAtHeight(int referenceProjection, int height) {
-		return (int) Math.max(1, (long) height * referenceProjection / REFERENCE_VIEWPORT_HEIGHT);
-	}
-
-	static int playerCameraFollowHeight() {
-		return touchCameraActive() ? touchFollowHeight : CLASSIC_CAMERA_FOLLOW_HEIGHT;
-	}
-
-	static int playerCameraOrbitDistance(int distance) {
-		return touchCameraActive() ? distance + distance * touchOrbitAdjustment / ORBIT_ADJUSTMENT_DIVISOR
-				: distance;
-	}
-
-	public void method280(int cameraX, int plane, int k, int cameraHeight, int cameraY, int yaw, int pitch) {
-		method280(cameraX, plane, k, cameraHeight, cameraY, yaw, pitch, false);
-	}
-
-	void method280(int cameraX, int plane, int k, int cameraHeight, int cameraY, int yaw, int pitch,
-			boolean scriptedCamera) {
-		int previousScale = ThreeDimensionalCanvas.projectionScale;
-		ThreeDimensionalCanvas.projectionScale = viewportProjectionScale(scriptedCamera);
-		try {
-			renderScene(cameraX, plane, k, cameraHeight, cameraY, yaw, pitch);
-		} finally {
-			ThreeDimensionalCanvas.projectionScale = previousScale;
-		}
-	}
-
-	private void renderScene(int i, int j, int k, int l, int i1, int j1, int k1) {
+	public void method280(int i, int j, int k, int l, int i1, int j1, int k1) {
 		if (i < 0)
 			i = 0;
 		else if (i >= anInt453 * 128)
@@ -1245,8 +1143,7 @@ public class SceneGraph {
 		anInt475 = Model.sineTable[j1];
 		anInt476 = Model.cosineTable[j1];
 		aBooleanArrayArray507 = aBooleanArrayArrayArrayArray506[(k1 - 128) / 32][j1 / 64];
-		boolean[][][][] objectTables = usesWideVisibility() ? wideObjectVisibilityTables : objectVisibilityTables;
-		objectVisibility = objectTables[(k1 - 128) / 32][j1 / 64];
+		objectVisibility = objectVisibilityTables[(k1 - 128) / 32][j1 / 64];
 		anInt470 = i;
 		anInt471 = l;
 		anInt472 = i1;
@@ -1995,15 +1892,14 @@ public class SceneGraph {
 		k4 = l4;
 		if (j3 < 50)
 			return;
-		int projectionScale = ThreeDimensionalCanvas.projectionScale;
-		int i5 = ThreeDimensionalCanvas.halfParentWidth + i2 * projectionScale / k2;
-		int j5 = ThreeDimensionalCanvas.halfParentHeight + l3 * projectionScale / k2;
-		int k5 = ThreeDimensionalCanvas.halfParentWidth + i3 * projectionScale / j2;
-		int l5 = ThreeDimensionalCanvas.halfParentHeight + i4 * projectionScale / j2;
-		int i6 = ThreeDimensionalCanvas.halfParentWidth + l2 * projectionScale / k3;
-		int j6 = ThreeDimensionalCanvas.halfParentHeight + j4 * projectionScale / k3;
-		int k6 = ThreeDimensionalCanvas.halfParentWidth + l1 * projectionScale / j3;
-		int l6 = ThreeDimensionalCanvas.halfParentHeight + k4 * projectionScale / j3;
+		int i5 = ThreeDimensionalCanvas.halfParentWidth + (i2 << 9) / k2;
+		int j5 = ThreeDimensionalCanvas.halfParentHeight + (l3 << 9) / k2;
+		int k5 = ThreeDimensionalCanvas.halfParentWidth + (i3 << 9) / j2;
+		int l5 = ThreeDimensionalCanvas.halfParentHeight + (i4 << 9) / j2;
+		int i6 = ThreeDimensionalCanvas.halfParentWidth + (l2 << 9) / k3;
+		int j6 = ThreeDimensionalCanvas.halfParentHeight + (j4 << 9) / k3;
+		int k6 = ThreeDimensionalCanvas.halfParentWidth + (l1 << 9) / j3;
+		int l6 = ThreeDimensionalCanvas.halfParentHeight + (k4 << 9) / j3;
 		ThreeDimensionalCanvas.anInt1531 = 0;
 		if ((i6 - k6) * (l5 - l6) - (j6 - l6) * (k5 - k6) > 0) {
 			ThreeDimensionalCanvas.hClip = false;
@@ -2060,7 +1956,6 @@ public class SceneGraph {
 	}
 
 	public void method283(int i, int j, ScenegraphMember20 class20, int k, int l, int i1, int j1, byte byte0) {
-		int projectionScale = ThreeDimensionalCanvas.projectionScale;
 		int k1 = class20.anIntArray403.length;
 		for (int l1 = 0; l1 < k1; l1++) {
 			int i2 = class20.anIntArray403[l1] - anInt470;
@@ -2079,8 +1974,8 @@ public class SceneGraph {
 				ScenegraphMember20.anIntArray421[l1] = k2;
 				ScenegraphMember20.anIntArray422[l1] = i3;
 			}
-			ScenegraphMember20.anIntArray418[l1] = ThreeDimensionalCanvas.halfParentWidth + i2 * projectionScale / i3;
-			ScenegraphMember20.anIntArray419[l1] = ThreeDimensionalCanvas.halfParentHeight + k2 * projectionScale / i3;
+			ScenegraphMember20.anIntArray418[l1] = ThreeDimensionalCanvas.halfParentWidth + (i2 << 9) / i3;
+			ScenegraphMember20.anIntArray419[l1] = ThreeDimensionalCanvas.halfParentHeight + (k2 << 9) / i3;
 		}
 
 		ThreeDimensionalCanvas.anInt1531 = 0;

@@ -40,13 +40,11 @@ public class JagApplet extends Applet implements Runnable {
     private int targetFps = TARGET_FPS;
     private long stopDeadline;
     private int wheelX, wheelY, wheelDelta;
-    private int pinchX, pinchY, pinchSteps;
     private boolean rendering;
     private int contentWidth = MIN_CONTENT_WIDTH, contentHeight = MIN_CONTENT_HEIGHT;
     private int pendingWidth = -1, pendingHeight = -1, pendingMode = -1;
 
     public void start(int width, int height) {
-        if (BrowserDisplay.touchCameraEnabled()) SceneGraph.enableTouchCamera();
         this.width = MIN_CONTENT_WIDTH;
         this.height = MIN_CONTENT_HEIGHT;
         rebuildFrame(this.width, this.height, false);
@@ -70,7 +68,7 @@ public class JagApplet extends Applet implements Runnable {
             frame.setResizable(resizable);
         }
         resizedWidth = resizedHeight = -1;
-        BrowserDisplay.bind(width, height, this::input, this::canPinchZoomAt);
+        BrowserDisplay.bind(width, height, this::input);
         BrowserDisplay.layout(resizable, width, height);
         ensureBackBuffer();
     }
@@ -244,15 +242,6 @@ public class JagApplet extends Applet implements Runnable {
             wheelDelta = 0;
             scroll(game, wheelX, wheelY, delta);
         }
-        if (pinchSteps != 0) {
-            int steps = pinchSteps;
-            pinchSteps = 0;
-            if (game.canPinchZoomAt(pinchX, pinchY)) game.adjustTouchCameraZoom(steps);
-        }
-    }
-
-    private boolean canPinchZoomAt(int x, int y) {
-        return this instanceof client game && game.canPinchZoomAt(x, y);
     }
 
     private void scroll(client game, int x, int y, int delta) {
@@ -345,10 +334,6 @@ public class JagApplet extends Applet implements Runnable {
             awtFocus = true;
             clearBackground = true;
             needsUIRedraw();
-        } else if (type == 11) {
-            pinchX = x;
-            pinchY = y;
-            pinchSteps += character;
         } else if (type == 0 || type == 6) {
             screenMouseX = x - inputOffsetX(); screenMouseY = y - inputOffsetY(); anInt20 = 0;
         } else if (type == 1) {
@@ -358,7 +343,6 @@ public class JagApplet extends Applet implements Runnable {
         else if (type == 3) {
             awtFocus = false;
             anInt21 = anInt24 = 0;
-            pinchSteps = 0;
             java.util.Arrays.fill(keyStatus, 0); java.util.Arrays.fill(keyCodeHeld, false);
         } else if (type == 4 || type == 5) {
             awtFocus = true; anInt20 = 0;
