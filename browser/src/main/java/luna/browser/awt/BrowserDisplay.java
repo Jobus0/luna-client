@@ -34,6 +34,16 @@ public final class BrowserDisplay {
     }
 
     /**
+     * Identifies locations where the game can handle a two-finger pinch.
+     *
+     * @author lare96
+     */
+    @JSFunctor
+    public interface TouchCameraRegion extends JSObject {
+        boolean contains(int x, int y);
+    }
+
+    /**
      * Receives browser-rasterized loading text pixels.
      *
      * @author lare96
@@ -53,8 +63,12 @@ public final class BrowserDisplay {
         void complete(int width, int height, JSObject pixels, String failure);
     }
 
-    @JSBody(params = {"width", "height", "input"}, script = "window.LunaBrowser.bind(width,height,input);")
-    public static native void bind(int width, int height, Input input);
+    @JSBody(params = {"width", "height", "input", "touchCameraRegion"},
+            script = "window.LunaBrowser.bind(width,height,input,touchCameraRegion);")
+    public static native void bind(int width, int height, Input input, TouchCameraRegion touchCameraRegion);
+
+    @JSBody(script = "return window.LunaBrowser.touchCameraEnabled();")
+    public static native boolean touchCameraEnabled();
 
     @JSBody(params = {"resizable", "width", "height"}, script = "window.LunaBrowser.layout(resizable,width,height);")
     public static native void layout(boolean resizable, int width, int height);

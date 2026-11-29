@@ -25,8 +25,13 @@ import java.util.Set;
  * @author lare96
  */
 public final class ClientConfiguration {
+    public static final int MIN_TOUCH_CAMERA_ZOOM = 323; // 60% of the classic lens.
+    public static final int MAX_TOUCH_CAMERA_ZOOM = 896;
+    private static final int DEFAULT_TOUCH_CAMERA_ZOOM = 400;
+
     private static final Set<String> PREFERENCES = Set.of("clientSize", "width", "height", "coloredGameMessages",
-            "targetFps", "renderThreads", "drawDistance", "showFps", "rememberUsername", "lastUsername", "loginMusicEnabled");
+            "targetFps", "renderThreads", "drawDistance", "touchCameraZoomLevel", "showFps",
+            "rememberUsername", "lastUsername", "loginMusicEnabled");
     private static String selectedFile;
     private static ClientConfiguration current;
 
@@ -38,6 +43,7 @@ public final class ClientConfiguration {
         this.path = path;
         this.values = values;
         this.template = contents.lines().toList();
+        values.putIfAbsent("touchCameraZoomLevel", Integer.toString(DEFAULT_TOUCH_CAMERA_ZOOM));
         values.putIfAbsent("rememberUsername", "false");
         values.putIfAbsent("lastUsername", "");
         values.putIfAbsent("loginMusicEnabled", "true");
@@ -158,6 +164,18 @@ public final class ClientConfiguration {
      */
     public String optionalString(String key, String fallback) {
         return values.getProperty(key, fallback);
+    }
+
+    /**
+     * Restores the saved zoom for the resizable touch view.
+     */
+    public int touchCameraZoomLevel() {
+        try {
+            int zoom = Integer.parseInt(optionalString("touchCameraZoomLevel", "").trim());
+            return Math.clamp(zoom, MIN_TOUCH_CAMERA_ZOOM, MAX_TOUCH_CAMERA_ZOOM);
+        } catch (NumberFormatException exception) {
+            return DEFAULT_TOUCH_CAMERA_ZOOM;
+        }
     }
 
     public boolean bool(String key) {
