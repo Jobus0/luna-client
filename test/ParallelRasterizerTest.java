@@ -27,6 +27,8 @@ public final class ParallelRasterizerTest {
                 }
                 check(Arrays.equals(triangleFrame(1), triangleFrame(4)),
                         "original triangle setup and clipping retain exact painter pixels");
+                wideSpanParity();
+                triangleBandParity();
                 fallbackOrdering();
                 queuePressure();
                 textureMutationBarrier();
@@ -143,6 +145,93 @@ public final class ParallelRasterizerTest {
                     -7, width + 10, width / 2, 1000 + triangle, 1030 + triangle, 1060 + triangle);
             ThreeDimensionalCanvas.flatTriangle(triangle % height, height - 1, height / 2,
                     width - 1, -4, width / 2, triangle * 0x51379 & 0xffffff);
+        }
+        ParallelRasterizer.end();
+        return pixels;
+    }
+
+    private static void wideSpanParity() throws Exception {
+        int width = 2600;
+        int height = 32;
+        int[] expected = wideFrame(width, height, 1);
+        for (int threads : new int[] {2, 4}) {
+            check(Arrays.equals(expected, wideFrame(width, height, threads)),
+                    "wide unclipped spans retain exact pixels at " + threads + " lanes");
+        }
+    }
+
+    private static int[] wideFrame(int width, int height, int threads) throws Exception {
+        int[] pixels = background(width * height);
+        ParallelRasterizer.end();
+        ThreeDimensionalCanvas.clearTexels();
+        ThreeDimensionalCanvas.loadedTextures = 1;
+        IndexedSprite sprite = new IndexedSprite(new TextureArchive(5), "texture", 0);
+        ThreeDimensionalCanvas.textures[0] = sprite;
+        ThreeDimensionalCanvas.anIntArrayArray1549[0] = sprite.pixelColours_1517.clone();
+        setup(width, height, pixels, threads, false);
+        ThreeDimensionalCanvas.hClip = false;
+        ThreeDimensionalCanvas.jagged = true;
+        ThreeDimensionalCanvas.anInt1531 = 0;
+        ThreeDimensionalCanvas.gouraudTriangle(2, 20, 10, 10, width - 10, width / 2, 1000, 1030, 1060);
+        ThreeDimensionalCanvas.textureTriangle(4, 24, 14, 15, width - 15, width / 2, 64, 96, 80,
+                -100, 100, 0, -100, -100, 100, 512, 512, 512, 0);
+        ParallelRasterizer.end();
+        return pixels;
+    }
+
+    private static void triangleBandParity() throws Exception {
+        int width = 1280;
+        int height = 720;
+        for (boolean lowMemory : new boolean[] {false, true}) {
+            int[] expected = triangleBandFrame(width, height, 1, lowMemory);
+            for (int threads : new int[] {2, 3, 4}) {
+                check(Arrays.equals(expected, triangleBandFrame(width, height, threads, lowMemory)),
+                        "triangles spanning multiple bands retain exact pixels at " + threads + " lanes");
+            }
+        }
+    }
+
+    private static int[] triangleBandFrame(int width, int height, int threads, boolean lowMemory) throws Exception {
+        int[] pixels = background(width * height);
+        ParallelRasterizer.end();
+        ThreeDimensionalCanvas.clearTexels();
+        ThreeDimensionalCanvas.loadedTextures = 5;
+        for (int texture = 0; texture < 5; texture++) {
+            IndexedSprite sprite = new IndexedSprite(new TextureArchive(texture + 1), "texture", 0);
+            ThreeDimensionalCanvas.textures[texture] = sprite;
+            ThreeDimensionalCanvas.anIntArrayArray1549[texture] = sprite.pixelColours_1517.clone();
+        }
+        setup(width, height, pixels, threads, lowMemory);
+        Random random = new Random(0x98765L);
+        for (int tri = 0; tri < 1200; tri++) {
+            int yA = random.nextInt(height + 160) - 80;
+            int yB = yA + random.nextInt(300) - 100;
+            int yC = yA + random.nextInt(300) - 100;
+            int xA = random.nextInt(width + 160) - 80;
+            int xB = random.nextInt(width + 160) - 80;
+            int xC = random.nextInt(width + 160) - 80;
+            boolean clip = xA < 0 || xB < 0 || xC < 0 || xA >= width || xB >= width || xC >= width
+                    || random.nextBoolean();
+            ThreeDimensionalCanvas.hClip = clip;
+            ThreeDimensionalCanvas.jagged = random.nextBoolean();
+            ThreeDimensionalCanvas.anInt1531 = new int[] {0, 64, 128, 192}[tri % 4];
+            int cA = (random.nextInt(512) << 7) | (2 + random.nextInt(124));
+            int cB = (random.nextInt(512) << 7) | (2 + random.nextInt(124));
+            int cC = (random.nextInt(512) << 7) | (2 + random.nextInt(124));
+            switch (tri % 3) {
+                case 0:
+                    ThreeDimensionalCanvas.gouraudTriangle(yA, yB, yC, xA, xB, xC, cA, cB, cC);
+                    break;
+                case 1:
+                    ThreeDimensionalCanvas.flatTriangle(yA, yB, yC, xA, xB, xC,
+                            ThreeDimensionalCanvas.anIntArray1548[cA]);
+                    break;
+                default:
+                    ThreeDimensionalCanvas.textureTriangle(yA, yB, yC, xA, xB, xC,
+                            cA & 0x7f, cB & 0x7f, cC & 0x7f,
+                            -64, 64, 0, -64, -64, 64, 512, 512, 512, tri % 5);
+                    break;
+            }
         }
         ParallelRasterizer.end();
         return pixels;

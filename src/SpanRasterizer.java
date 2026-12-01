@@ -9,14 +9,23 @@ final class SpanRasterizer {
     private boolean lowMemory;
     private boolean aBoolean1529;
     private int anInt1531;
+    private int width;
+    private int endY;
+    private int halfParentHeight;
+    private int[] lineOffsets;
     private int halfParentWidth;
     private int lastPixelX;
     private int[] divTable;
     private int[] anIntArray1548;
 
-    void configure(int lastPixelX, int halfParentWidth, int[] divTable, int[] palette) {
+    void configure(int width, int endY, int lastPixelX, int halfParentWidth, int halfParentHeight,
+                   int[] lineOffsets, int[] divTable, int[] palette) {
+        this.width = width;
+        this.endY = endY;
         this.lastPixelX = lastPixelX;
         this.halfParentWidth = halfParentWidth;
+        this.halfParentHeight = halfParentHeight;
+        this.lineOffsets = lineOffsets;
         this.divTable = divTable;
         anIntArray1548 = palette;
     }
@@ -27,6 +36,411 @@ final class SpanRasterizer {
         lowMemory = (flags & ParallelRasterizer.LOW_MEMORY) != 0;
         aBoolean1529 = (flags & ParallelRasterizer.OPAQUE_TEXTURE) != 0;
         anInt1531 = alpha;
+    }
+
+    /**
+     * Evaluates whether the long edge ({@code y0 -> y2}) sits on the left side of the triangle,
+     * preserving the exact branch order and slope tie-breaking of {@link ThreeDimensionalCanvas}.
+     */
+    private static boolean isLongEdgeOnLeft(int y0, int y1, int dxLong, int dxTop, int dxBot,
+                                            boolean odd, boolean checkFlatTop) {
+        if (!odd) {
+            return checkFlatTop
+                    ? (y0 != y1 && dxLong < dxTop || y0 == y1 && dxLong > dxBot)
+                    : (dxLong < dxTop);
+        }
+        return checkFlatTop
+                ? !(y0 != y1 && dxTop < dxLong || y0 == y1 && dxBot > dxLong)
+                : !(dxTop < dxLong);
+    }
+
+    void gouraudTriangle(int[] pixels, int minY, int maxY, int yA, int yB, int yC,
+                         int xA, int xB, int xC, int cA, int cB, int cC) {
+        int dxAB = 0;
+        int dcAB = 0;
+        if (yB != yA) {
+            dxAB = (xB - xA << 16) / (yB - yA);
+            dcAB = (cB - cA << 15) / (yB - yA);
+        }
+        int dxBC = 0;
+        int dcBC = 0;
+        if (yC != yB) {
+            dxBC = (xC - xB << 16) / (yC - yB);
+            dcBC = (cC - cB << 15) / (yC - yB);
+        }
+        int dxCA = 0;
+        int dcCA = 0;
+        if (yC != yA) {
+            dxCA = (xA - xC << 16) / (yA - yC);
+            dcCA = (cA - cC << 15) / (yA - yC);
+        }
+        if (yA <= yB && yA <= yC) {
+            if (yB < yC) {
+                scanGouraud(pixels, minY, maxY, yA, yB, yC, xA, xB, cA, cB,
+                        dxCA, dcCA, dxAB, dcAB, dxBC, dcBC, false, true);
+            } else {
+                scanGouraud(pixels, minY, maxY, yA, yC, yB, xA, xC, cA, cC,
+                        dxAB, dcAB, dxCA, dcCA, dxBC, dcBC, true, true);
+            }
+        } else if (yB <= yC) {
+            if (yC < yA) {
+                scanGouraud(pixels, minY, maxY, yB, yC, yA, xB, xC, cB, cC,
+                        dxAB, dcAB, dxBC, dcBC, dxCA, dcCA, false, true);
+            } else {
+                scanGouraud(pixels, minY, maxY, yB, yA, yC, xB, xA, cB, cA,
+                        dxBC, dcBC, dxAB, dcAB, dxCA, dcCA, true, false);
+            }
+        } else if (yA < yB) {
+            scanGouraud(pixels, minY, maxY, yC, yA, yB, xC, xA, cC, cA,
+                    dxBC, dcBC, dxCA, dcCA, dxAB, dcAB, false, false);
+        } else {
+            scanGouraud(pixels, minY, maxY, yC, yB, yA, xC, xB, cC, cB,
+                    dxCA, dcCA, dxBC, dcBC, dxAB, dcAB, true, false);
+        }
+    }
+
+    private void scanGouraud(int[] pixels, int minY, int maxY, int y0, int y1, int y2,
+                             int x0, int x1, int c0, int c1,
+                             int dxLong, int dcLong, int dxTop, int dcTop, int dxBot, int dcBot,
+                             boolean odd, boolean checkFlatTop) {
+        if (y0 >= maxY || y0 >= endY) return;
+        if (y1 > endY) y1 = endY;
+        if (y2 > endY) y2 = endY;
+        if (y2 <= minY) return;
+
+        int xLong = x0 << 16;
+        int xTop = xLong;
+        int cLong = c0 << 15;
+        int cTop = cLong;
+        if (y0 < 0) {
+            xLong -= dxLong * y0;
+            xTop -= dxTop * y0;
+            cLong -= dcLong * y0;
+            cTop -= dcTop * y0;
+            y0 = 0;
+        }
+        int xBot = x1 << 16;
+        int cBot = c1 << 15;
+        if (y1 < 0) {
+            xBot -= dxBot * y1;
+            cBot -= dcBot * y1;
+            y1 = 0;
+        }
+        boolean longOnLeft = isLongEdgeOnLeft(y0, y1, dxLong, dxTop, dxBot, odd, checkFlatTop);
+        if (y2 > maxY) y2 = maxY;
+        if (y1 > maxY) y1 = maxY;
+        if (y0 < minY) {
+            int skip = minY - y0;
+            xLong += dxLong * skip;
+            xTop += dxTop * skip;
+            cLong += dcLong * skip;
+            cTop += dcTop * skip;
+            y0 = minY;
+        }
+        if (y1 < minY) {
+            int skip = minY - y1;
+            xBot += dxBot * skip;
+            cBot += dcBot * skip;
+            y1 = minY;
+        }
+        int botRows = y2 - y1;
+        int topRows = y1 - y0;
+        int rowBase = lineOffsets[y0];
+        if (longOnLeft) {
+            for (; --topRows >= 0; rowBase += width) {
+                gouraudRaster(pixels, rowBase, 0, 0, xLong >> 16, xTop >> 16, cLong >> 7, cTop >> 7);
+                xLong += dxLong;
+                xTop += dxTop;
+                cLong += dcLong;
+                cTop += dcTop;
+            }
+            while (--botRows >= 0) {
+                gouraudRaster(pixels, rowBase, 0, 0, xLong >> 16, xBot >> 16, cLong >> 7, cBot >> 7);
+                xLong += dxLong;
+                xBot += dxBot;
+                cLong += dcLong;
+                cBot += dcBot;
+                rowBase += width;
+            }
+        } else {
+            for (; --topRows >= 0; rowBase += width) {
+                gouraudRaster(pixels, rowBase, 0, 0, xTop >> 16, xLong >> 16, cTop >> 7, cLong >> 7);
+                xLong += dxLong;
+                xTop += dxTop;
+                cLong += dcLong;
+                cTop += dcTop;
+            }
+            while (--botRows >= 0) {
+                gouraudRaster(pixels, rowBase, 0, 0, xBot >> 16, xLong >> 16, cBot >> 7, cLong >> 7);
+                xLong += dxLong;
+                xBot += dxBot;
+                cLong += dcLong;
+                cBot += dcBot;
+                rowBase += width;
+            }
+        }
+    }
+
+    void flatTriangle(int[] pixels, int minY, int maxY, int yA, int yB, int yC,
+                      int xA, int xB, int xC, int color) {
+        int dxAB = yB != yA ? (xB - xA << 16) / (yB - yA) : 0;
+        int dxBC = yC != yB ? (xC - xB << 16) / (yC - yB) : 0;
+        int dxCA = yC != yA ? (xA - xC << 16) / (yA - yC) : 0;
+        if (yA <= yB && yA <= yC) {
+            if (yB < yC) {
+                scanFlat(pixels, minY, maxY, yA, yB, yC, xA, xB, color, dxCA, dxAB, dxBC, false, true);
+            } else {
+                scanFlat(pixels, minY, maxY, yA, yC, yB, xA, xC, color, dxAB, dxCA, dxBC, true, true);
+            }
+        } else if (yB <= yC) {
+            if (yC < yA) {
+                scanFlat(pixels, minY, maxY, yB, yC, yA, xB, xC, color, dxAB, dxBC, dxCA, false, true);
+            } else {
+                scanFlat(pixels, minY, maxY, yB, yA, yC, xB, xA, color, dxBC, dxAB, dxCA, true, false);
+            }
+        } else if (yA < yB) {
+            scanFlat(pixels, minY, maxY, yC, yA, yB, xC, xA, color, dxBC, dxCA, dxAB, false, false);
+        } else {
+            scanFlat(pixels, minY, maxY, yC, yB, yA, xC, xB, color, dxCA, dxBC, dxAB, true, false);
+        }
+    }
+
+    private void scanFlat(int[] pixels, int minY, int maxY, int y0, int y1, int y2,
+                          int x0, int x1, int color, int dxLong, int dxTop, int dxBot,
+                          boolean odd, boolean checkFlatTop) {
+        if (y0 >= maxY || y0 >= endY) return;
+        if (y1 > endY) y1 = endY;
+        if (y2 > endY) y2 = endY;
+        if (y2 <= minY) return;
+
+        int xLong = x0 << 16;
+        int xTop = xLong;
+        if (y0 < 0) {
+            xLong -= dxLong * y0;
+            xTop -= dxTop * y0;
+            y0 = 0;
+        }
+        int xBot = x1 << 16;
+        if (y1 < 0) {
+            xBot -= dxBot * y1;
+            y1 = 0;
+        }
+        boolean longOnLeft = isLongEdgeOnLeft(y0, y1, dxLong, dxTop, dxBot, odd, checkFlatTop);
+        if (y2 > maxY) y2 = maxY;
+        if (y1 > maxY) y1 = maxY;
+        if (y0 < minY) {
+            int skip = minY - y0;
+            xLong += dxLong * skip;
+            xTop += dxTop * skip;
+            y0 = minY;
+        }
+        if (y1 < minY) {
+            xBot += dxBot * (minY - y1);
+            y1 = minY;
+        }
+        int botRows = y2 - y1;
+        int topRows = y1 - y0;
+        int rowBase = lineOffsets[y0];
+        if (longOnLeft) {
+            for (; --topRows >= 0; rowBase += width) {
+                flatRaster(pixels, rowBase, color, 0, xLong >> 16, xTop >> 16);
+                xLong += dxLong;
+                xTop += dxTop;
+            }
+            while (--botRows >= 0) {
+                flatRaster(pixels, rowBase, color, 0, xLong >> 16, xBot >> 16);
+                xLong += dxLong;
+                xBot += dxBot;
+                rowBase += width;
+            }
+        } else {
+            for (; --topRows >= 0; rowBase += width) {
+                flatRaster(pixels, rowBase, color, 0, xTop >> 16, xLong >> 16);
+                xLong += dxLong;
+                xTop += dxTop;
+            }
+            while (--botRows >= 0) {
+                flatRaster(pixels, rowBase, color, 0, xBot >> 16, xLong >> 16);
+                xLong += dxLong;
+                xBot += dxBot;
+                rowBase += width;
+            }
+        }
+    }
+
+    void textureTriangle(int[] pixels, int[] texels, int minY, int maxY,
+                         int yA, int yB, int yC, int xA, int xB, int xC,
+                         int cA, int cB, int cC,
+                         int txO, int txM, int txN, int tyO, int tyM, int tyN,
+                         int tzO, int tzM, int tzN) {
+        int dxM = txO - txM;
+        int dyM = tyO - tyM;
+        int dzM = tzO - tzM;
+        int dxN = txN - txO;
+        int dyN = tyN - tyO;
+        int dzN = tzN - tzO;
+        int u0 = dxN * tyO - dyN * txO << 14;
+        int dux = dyN * tzO - dzN * tyO << 8;
+        int duy = dzN * txO - dxN * tzO << 5;
+        int v0 = dxM * tyO - dyM * txO << 14;
+        int dvx = dyM * tzO - dzM * tyO << 8;
+        int dvy = dzM * txO - dxM * tzO << 5;
+        int w0 = dyM * dxN - dxM * dyN << 14;
+        int dwx = dzM * dyN - dyM * dzN << 8;
+        int dwy = dxM * dzN - dzM * dxN << 5;
+
+        int dxAB = 0;
+        int dcAB = 0;
+        if (yB != yA) {
+            dxAB = (xB - xA << 16) / (yB - yA);
+            dcAB = (cB - cA << 16) / (yB - yA);
+        }
+        int dxBC = 0;
+        int dcBC = 0;
+        if (yC != yB) {
+            dxBC = (xC - xB << 16) / (yC - yB);
+            dcBC = (cC - cB << 16) / (yC - yB);
+        }
+        int dxCA = 0;
+        int dcCA = 0;
+        if (yC != yA) {
+            dxCA = (xA - xC << 16) / (yA - yC);
+            dcCA = (cA - cC << 16) / (yA - yC);
+        }
+        if (yA <= yB && yA <= yC) {
+            if (yB < yC) {
+                scanTexture(pixels, texels, minY, maxY, yA, yB, yC, xA, xB, cA, cB,
+                        dxCA, dcCA, dxAB, dcAB, dxBC, dcBC,
+                        u0, dux, duy, v0, dvx, dvy, w0, dwx, dwy, false, true);
+            } else {
+                scanTexture(pixels, texels, minY, maxY, yA, yC, yB, xA, xC, cA, cC,
+                        dxAB, dcAB, dxCA, dcCA, dxBC, dcBC,
+                        u0, dux, duy, v0, dvx, dvy, w0, dwx, dwy, true, true);
+            }
+        } else if (yB <= yC) {
+            if (yC < yA) {
+                scanTexture(pixels, texels, minY, maxY, yB, yC, yA, xB, xC, cB, cC,
+                        dxAB, dcAB, dxBC, dcBC, dxCA, dcCA,
+                        u0, dux, duy, v0, dvx, dvy, w0, dwx, dwy, false, true);
+            } else {
+                scanTexture(pixels, texels, minY, maxY, yB, yA, yC, xB, xA, cB, cA,
+                        dxBC, dcBC, dxAB, dcAB, dxCA, dcCA,
+                        u0, dux, duy, v0, dvx, dvy, w0, dwx, dwy, true, false);
+            }
+        } else if (yA < yB) {
+            scanTexture(pixels, texels, minY, maxY, yC, yA, yB, xC, xA, cC, cA,
+                    dxBC, dcBC, dxCA, dcCA, dxAB, dcAB,
+                    u0, dux, duy, v0, dvx, dvy, w0, dwx, dwy, false, false);
+        } else {
+            scanTexture(pixels, texels, minY, maxY, yC, yB, yA, xC, xB, cC, cB,
+                    dxCA, dcCA, dxBC, dcBC, dxAB, dcAB,
+                    u0, dux, duy, v0, dvx, dvy, w0, dwx, dwy, true, false);
+        }
+    }
+
+    private void scanTexture(int[] pixels, int[] texels, int minY, int maxY, int y0, int y1, int y2,
+                             int x0, int x1, int c0, int c1,
+                             int dxLong, int dcLong, int dxTop, int dcTop, int dxBot, int dcBot,
+                             int u, int dux, int duy, int v, int dvx, int dvy, int w, int dwx, int dwy,
+                             boolean odd, boolean checkFlatTop) {
+        if (y0 >= maxY || y0 >= endY) return;
+        if (y1 > endY) y1 = endY;
+        if (y2 > endY) y2 = endY;
+        if (y2 <= minY) return;
+
+        int xLong = x0 << 16;
+        int xTop = xLong;
+        int cLong = c0 << 16;
+        int cTop = cLong;
+        if (y0 < 0) {
+            xLong -= dxLong * y0;
+            xTop -= dxTop * y0;
+            cLong -= dcLong * y0;
+            cTop -= dcTop * y0;
+            y0 = 0;
+        }
+        int xBot = x1 << 16;
+        int cBot = c1 << 16;
+        if (y1 < 0) {
+            xBot -= dxBot * y1;
+            cBot -= dcBot * y1;
+            y1 = 0;
+        }
+        boolean longOnLeft = isLongEdgeOnLeft(y0, y1, dxLong, dxTop, dxBot, odd, checkFlatTop);
+        if (y2 > maxY) y2 = maxY;
+        if (y1 > maxY) y1 = maxY;
+        if (y0 < minY) {
+            int skip = minY - y0;
+            xLong += dxLong * skip;
+            xTop += dxTop * skip;
+            cLong += dcLong * skip;
+            cTop += dcTop * skip;
+            y0 = minY;
+        }
+        if (y1 < minY) {
+            int skip = minY - y1;
+            xBot += dxBot * skip;
+            cBot += dcBot * skip;
+            y1 = minY;
+        }
+        int dy = y0 - halfParentHeight;
+        u += duy * dy;
+        v += dvy * dy;
+        w += dwy * dy;
+        int botRows = y2 - y1;
+        int topRows = y1 - y0;
+        int rowBase = lineOffsets[y0];
+        if (longOnLeft) {
+            while (--topRows >= 0) {
+                textureRaster(pixels, texels, 0, 0, rowBase, xLong >> 16, xTop >> 16,
+                        cLong >> 8, cTop >> 8, u, v, w, dux, dvx, dwx);
+                xLong += dxLong;
+                xTop += dxTop;
+                cLong += dcLong;
+                cTop += dcTop;
+                rowBase += width;
+                u += duy;
+                v += dvy;
+                w += dwy;
+            }
+            while (--botRows >= 0) {
+                textureRaster(pixels, texels, 0, 0, rowBase, xLong >> 16, xBot >> 16,
+                        cLong >> 8, cBot >> 8, u, v, w, dux, dvx, dwx);
+                xLong += dxLong;
+                xBot += dxBot;
+                cLong += dcLong;
+                cBot += dcBot;
+                rowBase += width;
+                u += duy;
+                v += dvy;
+                w += dwy;
+            }
+        } else {
+            while (--topRows >= 0) {
+                textureRaster(pixels, texels, 0, 0, rowBase, xTop >> 16, xLong >> 16,
+                        cTop >> 8, cLong >> 8, u, v, w, dux, dvx, dwx);
+                xLong += dxLong;
+                xTop += dxTop;
+                cLong += dcLong;
+                cTop += dcTop;
+                rowBase += width;
+                u += duy;
+                v += dvy;
+                w += dwy;
+            }
+            while (--botRows >= 0) {
+                textureRaster(pixels, texels, 0, 0, rowBase, xBot >> 16, xLong >> 16,
+                        cBot >> 8, cLong >> 8, u, v, w, dux, dvx, dwx);
+                xLong += dxLong;
+                xBot += dxBot;
+                cLong += dcLong;
+                cBot += dcBot;
+                rowBase += width;
+                u += duy;
+                v += dvy;
+                w += dwy;
+            }
+        }
     }
     void gouraudRaster(int ai[], int i, int j, int k, int l, int i1, int j1, int k1) {
 		if (jagged) {

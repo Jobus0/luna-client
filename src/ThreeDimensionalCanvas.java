@@ -29,11 +29,11 @@ public class ThreeDimensionalCanvas extends Drawable {
 	public static int anIntArrayArray1549[][] = new int[50][];
 
 	static {
-		divTable = new int[512];
+		divTable = new int[2048];
 		divTable2 = new int[2048];
 		sineTable = new int[2048];
 		cosineTable = new int[2048];
-		for (int i = 1; i < 512; i++) {
+		for (int i = 1; i < 2048; i++) {
             divTable[i] = 32768 / i;
         }
 
@@ -311,6 +311,8 @@ public class ThreeDimensionalCanvas extends Drawable {
 	}
 
 	public static void gouraudTriangle(int i, int j, int k, int l, int i1, int j1, int k1, int l1, int i2) {
+		if (ParallelRasterizer.recordGouraudTriangle(Drawable.pixels, i, j, k, l, i1, j1, k1, l1, i2))
+			return;
 		int j2 = 0;
 		int k2 = 0;
 		if (j != i) {
@@ -357,7 +359,7 @@ public class ThreeDimensionalCanvas extends Drawable {
 					k -= j;
 					j -= i;
 					for (i = lineOffsets[i]; --j >= 0; i += Drawable.width) {
-						gouraudRaster(Drawable.pixels, i, 0, 0, j1 >> 16, l >> 16, i2 >> 7, k1 >> 7);
+						gouraudRasterSerial(Drawable.pixels, i, j1 >> 16, l >> 16, i2 >> 7, k1 >> 7);
 						j1 += j3;
 						l += j2;
 						i2 += k3;
@@ -365,7 +367,7 @@ public class ThreeDimensionalCanvas extends Drawable {
 					}
 
 					while (--k >= 0) {
-						gouraudRaster(Drawable.pixels, i, 0, 0, j1 >> 16, i1 >> 16, i2 >> 7, l1 >> 7);
+						gouraudRasterSerial(Drawable.pixels, i, j1 >> 16, i1 >> 16, i2 >> 7, l1 >> 7);
 						j1 += j3;
 						i1 += l2;
 						i2 += k3;
@@ -377,7 +379,7 @@ public class ThreeDimensionalCanvas extends Drawable {
 				k -= j;
 				j -= i;
 				for (i = lineOffsets[i]; --j >= 0; i += Drawable.width) {
-					gouraudRaster(Drawable.pixels, i, 0, 0, l >> 16, j1 >> 16, k1 >> 7, i2 >> 7);
+					gouraudRasterSerial(Drawable.pixels, i, l >> 16, j1 >> 16, k1 >> 7, i2 >> 7);
 					j1 += j3;
 					l += j2;
 					i2 += k3;
@@ -385,7 +387,7 @@ public class ThreeDimensionalCanvas extends Drawable {
 				}
 
 				while (--k >= 0) {
-					gouraudRaster(Drawable.pixels, i, 0, 0, i1 >> 16, j1 >> 16, l1 >> 7, i2 >> 7);
+					gouraudRasterSerial(Drawable.pixels, i, i1 >> 16, j1 >> 16, l1 >> 7, i2 >> 7);
 					j1 += j3;
 					i1 += l2;
 					i2 += k3;
@@ -414,7 +416,7 @@ public class ThreeDimensionalCanvas extends Drawable {
 				j -= k;
 				k -= i;
 				for (i = lineOffsets[i]; --k >= 0; i += Drawable.width) {
-					gouraudRaster(Drawable.pixels, i, 0, 0, i1 >> 16, l >> 16, l1 >> 7, k1 >> 7);
+					gouraudRasterSerial(Drawable.pixels, i, i1 >> 16, l >> 16, l1 >> 7, k1 >> 7);
 					i1 += j3;
 					l += j2;
 					l1 += k3;
@@ -422,7 +424,7 @@ public class ThreeDimensionalCanvas extends Drawable {
 				}
 
 				while (--j >= 0) {
-					gouraudRaster(Drawable.pixels, i, 0, 0, j1 >> 16, l >> 16, i2 >> 7, k1 >> 7);
+					gouraudRasterSerial(Drawable.pixels, i, j1 >> 16, l >> 16, i2 >> 7, k1 >> 7);
 					j1 += l2;
 					l += j2;
 					i2 += i3;
@@ -434,7 +436,7 @@ public class ThreeDimensionalCanvas extends Drawable {
 			j -= k;
 			k -= i;
 			for (i = lineOffsets[i]; --k >= 0; i += Drawable.width) {
-				gouraudRaster(Drawable.pixels, i, 0, 0, l >> 16, i1 >> 16, k1 >> 7, l1 >> 7);
+				gouraudRasterSerial(Drawable.pixels, i, l >> 16, i1 >> 16, k1 >> 7, l1 >> 7);
 				i1 += j3;
 				l += j2;
 				l1 += k3;
@@ -442,7 +444,7 @@ public class ThreeDimensionalCanvas extends Drawable {
 			}
 
 			while (--j >= 0) {
-				gouraudRaster(Drawable.pixels, i, 0, 0, l >> 16, j1 >> 16, k1 >> 7, i2 >> 7);
+				gouraudRasterSerial(Drawable.pixels, i, l >> 16, j1 >> 16, k1 >> 7, i2 >> 7);
 				j1 += l2;
 				l += j2;
 				i2 += i3;
@@ -479,7 +481,7 @@ public class ThreeDimensionalCanvas extends Drawable {
 					i -= k;
 					k -= j;
 					for (j = lineOffsets[j]; --k >= 0; j += Drawable.width) {
-						gouraudRaster(Drawable.pixels, j, 0, 0, l >> 16, i1 >> 16, k1 >> 7, l1 >> 7);
+						gouraudRasterSerial(Drawable.pixels, j, l >> 16, i1 >> 16, k1 >> 7, l1 >> 7);
 						l += j2;
 						i1 += l2;
 						k1 += k2;
@@ -487,7 +489,7 @@ public class ThreeDimensionalCanvas extends Drawable {
 					}
 
 					while (--i >= 0) {
-						gouraudRaster(Drawable.pixels, j, 0, 0, l >> 16, j1 >> 16, k1 >> 7, i2 >> 7);
+						gouraudRasterSerial(Drawable.pixels, j, l >> 16, j1 >> 16, k1 >> 7, i2 >> 7);
 						l += j2;
 						j1 += j3;
 						k1 += k2;
@@ -499,7 +501,7 @@ public class ThreeDimensionalCanvas extends Drawable {
 				i -= k;
 				k -= j;
 				for (j = lineOffsets[j]; --k >= 0; j += Drawable.width) {
-					gouraudRaster(Drawable.pixels, j, 0, 0, i1 >> 16, l >> 16, l1 >> 7, k1 >> 7);
+					gouraudRasterSerial(Drawable.pixels, j, i1 >> 16, l >> 16, l1 >> 7, k1 >> 7);
 					l += j2;
 					i1 += l2;
 					k1 += k2;
@@ -507,7 +509,7 @@ public class ThreeDimensionalCanvas extends Drawable {
 				}
 
 				while (--i >= 0) {
-					gouraudRaster(Drawable.pixels, j, 0, 0, j1 >> 16, l >> 16, i2 >> 7, k1 >> 7);
+					gouraudRasterSerial(Drawable.pixels, j, j1 >> 16, l >> 16, i2 >> 7, k1 >> 7);
 					l += j2;
 					j1 += j3;
 					k1 += k2;
@@ -536,7 +538,7 @@ public class ThreeDimensionalCanvas extends Drawable {
 				k -= i;
 				i -= j;
 				for (j = lineOffsets[j]; --i >= 0; j += Drawable.width) {
-					gouraudRaster(Drawable.pixels, j, 0, 0, j1 >> 16, i1 >> 16, i2 >> 7, l1 >> 7);
+					gouraudRasterSerial(Drawable.pixels, j, j1 >> 16, i1 >> 16, i2 >> 7, l1 >> 7);
 					j1 += j2;
 					i1 += l2;
 					i2 += k2;
@@ -544,7 +546,7 @@ public class ThreeDimensionalCanvas extends Drawable {
 				}
 
 				while (--k >= 0) {
-					gouraudRaster(Drawable.pixels, j, 0, 0, l >> 16, i1 >> 16, k1 >> 7, l1 >> 7);
+					gouraudRasterSerial(Drawable.pixels, j, l >> 16, i1 >> 16, k1 >> 7, l1 >> 7);
 					l += j3;
 					i1 += l2;
 					k1 += k3;
@@ -556,7 +558,7 @@ public class ThreeDimensionalCanvas extends Drawable {
 			k -= i;
 			i -= j;
 			for (j = lineOffsets[j]; --i >= 0; j += Drawable.width) {
-				gouraudRaster(Drawable.pixels, j, 0, 0, i1 >> 16, j1 >> 16, l1 >> 7, i2 >> 7);
+				gouraudRasterSerial(Drawable.pixels, j, i1 >> 16, j1 >> 16, l1 >> 7, i2 >> 7);
 				j1 += j2;
 				i1 += l2;
 				i2 += k2;
@@ -564,7 +566,7 @@ public class ThreeDimensionalCanvas extends Drawable {
 			}
 
 			while (--k >= 0) {
-				gouraudRaster(Drawable.pixels, j, 0, 0, i1 >> 16, l >> 16, l1 >> 7, k1 >> 7);
+				gouraudRasterSerial(Drawable.pixels, j, i1 >> 16, l >> 16, l1 >> 7, k1 >> 7);
 				l += j3;
 				i1 += l2;
 				k1 += k3;
@@ -600,7 +602,7 @@ public class ThreeDimensionalCanvas extends Drawable {
 				j -= i;
 				i -= k;
 				for (k = lineOffsets[k]; --i >= 0; k += Drawable.width) {
-					gouraudRaster(Drawable.pixels, k, 0, 0, i1 >> 16, j1 >> 16, l1 >> 7, i2 >> 7);
+					gouraudRasterSerial(Drawable.pixels, k, i1 >> 16, j1 >> 16, l1 >> 7, i2 >> 7);
 					i1 += l2;
 					j1 += j3;
 					l1 += i3;
@@ -608,7 +610,7 @@ public class ThreeDimensionalCanvas extends Drawable {
 				}
 
 				while (--j >= 0) {
-					gouraudRaster(Drawable.pixels, k, 0, 0, i1 >> 16, l >> 16, l1 >> 7, k1 >> 7);
+					gouraudRasterSerial(Drawable.pixels, k, i1 >> 16, l >> 16, l1 >> 7, k1 >> 7);
 					i1 += l2;
 					l += j2;
 					l1 += i3;
@@ -620,7 +622,7 @@ public class ThreeDimensionalCanvas extends Drawable {
 			j -= i;
 			i -= k;
 			for (k = lineOffsets[k]; --i >= 0; k += Drawable.width) {
-				gouraudRaster(Drawable.pixels, k, 0, 0, j1 >> 16, i1 >> 16, i2 >> 7, l1 >> 7);
+				gouraudRasterSerial(Drawable.pixels, k, j1 >> 16, i1 >> 16, i2 >> 7, l1 >> 7);
 				i1 += l2;
 				j1 += j3;
 				l1 += i3;
@@ -628,7 +630,7 @@ public class ThreeDimensionalCanvas extends Drawable {
 			}
 
 			while (--j >= 0) {
-				gouraudRaster(Drawable.pixels, k, 0, 0, l >> 16, i1 >> 16, k1 >> 7, l1 >> 7);
+				gouraudRasterSerial(Drawable.pixels, k, l >> 16, i1 >> 16, k1 >> 7, l1 >> 7);
 				i1 += l2;
 				l += j2;
 				l1 += i3;
@@ -657,7 +659,7 @@ public class ThreeDimensionalCanvas extends Drawable {
 			i -= j;
 			j -= k;
 			for (k = lineOffsets[k]; --j >= 0; k += Drawable.width) {
-				gouraudRaster(Drawable.pixels, k, 0, 0, l >> 16, j1 >> 16, k1 >> 7, i2 >> 7);
+				gouraudRasterSerial(Drawable.pixels, k, l >> 16, j1 >> 16, k1 >> 7, i2 >> 7);
 				l += l2;
 				j1 += j3;
 				k1 += i3;
@@ -665,7 +667,7 @@ public class ThreeDimensionalCanvas extends Drawable {
 			}
 
 			while (--i >= 0) {
-				gouraudRaster(Drawable.pixels, k, 0, 0, i1 >> 16, j1 >> 16, l1 >> 7, i2 >> 7);
+				gouraudRasterSerial(Drawable.pixels, k, i1 >> 16, j1 >> 16, l1 >> 7, i2 >> 7);
 				i1 += j2;
 				j1 += j3;
 				l1 += k2;
@@ -677,7 +679,7 @@ public class ThreeDimensionalCanvas extends Drawable {
 		i -= j;
 		j -= k;
 		for (k = lineOffsets[k]; --j >= 0; k += Drawable.width) {
-			gouraudRaster(Drawable.pixels, k, 0, 0, j1 >> 16, l >> 16, i2 >> 7, k1 >> 7);
+			gouraudRasterSerial(Drawable.pixels, k, j1 >> 16, l >> 16, i2 >> 7, k1 >> 7);
 			l += l2;
 			j1 += j3;
 			k1 += i3;
@@ -685,7 +687,7 @@ public class ThreeDimensionalCanvas extends Drawable {
 		}
 
 		while (--i >= 0) {
-			gouraudRaster(Drawable.pixels, k, 0, 0, j1 >> 16, i1 >> 16, i2 >> 7, l1 >> 7);
+			gouraudRasterSerial(Drawable.pixels, k, j1 >> 16, i1 >> 16, i2 >> 7, l1 >> 7);
 			i1 += j2;
 			j1 += j3;
 			l1 += k2;
@@ -697,6 +699,12 @@ public class ThreeDimensionalCanvas extends Drawable {
 	public static void gouraudRaster(int ai[], int i, int j, int k, int l, int i1, int j1, int k1) {
 		if (ParallelRasterizer.recordGouraud(ai, i, j, k, l, i1, j1, k1))
 			return;
+		gouraudRasterSerial(ai, i, l, i1, j1, k1);
+	}
+
+	private static void gouraudRasterSerial(int ai[], int i, int l, int i1, int j1, int k1) {
+		int j;
+		int k;
 		if (jagged) {
 			int l1;
 			if (hClip) {
@@ -799,6 +807,8 @@ public class ThreeDimensionalCanvas extends Drawable {
 	}
 
 	public static void flatTriangle(int i, int j, int k, int l, int i1, int j1, int k1) {
+		if (ParallelRasterizer.recordFlatTriangle(Drawable.pixels, i, j, k, l, i1, j1, k1))
+			return;
 		int l1 = 0;
 		if (j != i)
 			l1 = (i1 - l << 16) / (j - i);
@@ -831,13 +841,13 @@ public class ThreeDimensionalCanvas extends Drawable {
 					k -= j;
 					j -= i;
 					for (i = lineOffsets[i]; --j >= 0; i += Drawable.width) {
-						flatRaster(Drawable.pixels, i, k1, 0, j1 >> 16, l >> 16);
+						flatRasterSerial(Drawable.pixels, i, k1, j1 >> 16, l >> 16);
 						j1 += j2;
 						l += l1;
 					}
 
 					while (--k >= 0) {
-						flatRaster(Drawable.pixels, i, k1, 0, j1 >> 16, i1 >> 16);
+						flatRasterSerial(Drawable.pixels, i, k1, j1 >> 16, i1 >> 16);
 						j1 += j2;
 						i1 += i2;
 						i += Drawable.width;
@@ -847,13 +857,13 @@ public class ThreeDimensionalCanvas extends Drawable {
 				k -= j;
 				j -= i;
 				for (i = lineOffsets[i]; --j >= 0; i += Drawable.width) {
-					flatRaster(Drawable.pixels, i, k1, 0, l >> 16, j1 >> 16);
+					flatRasterSerial(Drawable.pixels, i, k1, l >> 16, j1 >> 16);
 					j1 += j2;
 					l += l1;
 				}
 
 				while (--k >= 0) {
-					flatRaster(Drawable.pixels, i, k1, 0, i1 >> 16, j1 >> 16);
+					flatRasterSerial(Drawable.pixels, i, k1, i1 >> 16, j1 >> 16);
 					j1 += j2;
 					i1 += i2;
 					i += Drawable.width;
@@ -875,13 +885,13 @@ public class ThreeDimensionalCanvas extends Drawable {
 				j -= k;
 				k -= i;
 				for (i = lineOffsets[i]; --k >= 0; i += Drawable.width) {
-					flatRaster(Drawable.pixels, i, k1, 0, i1 >> 16, l >> 16);
+					flatRasterSerial(Drawable.pixels, i, k1, i1 >> 16, l >> 16);
 					i1 += j2;
 					l += l1;
 				}
 
 				while (--j >= 0) {
-					flatRaster(Drawable.pixels, i, k1, 0, j1 >> 16, l >> 16);
+					flatRasterSerial(Drawable.pixels, i, k1, j1 >> 16, l >> 16);
 					j1 += i2;
 					l += l1;
 					i += Drawable.width;
@@ -891,13 +901,13 @@ public class ThreeDimensionalCanvas extends Drawable {
 			j -= k;
 			k -= i;
 			for (i = lineOffsets[i]; --k >= 0; i += Drawable.width) {
-				flatRaster(Drawable.pixels, i, k1, 0, l >> 16, i1 >> 16);
+				flatRasterSerial(Drawable.pixels, i, k1, l >> 16, i1 >> 16);
 				i1 += j2;
 				l += l1;
 			}
 
 			while (--j >= 0) {
-				flatRaster(Drawable.pixels, i, k1, 0, l >> 16, j1 >> 16);
+				flatRasterSerial(Drawable.pixels, i, k1, l >> 16, j1 >> 16);
 				j1 += i2;
 				l += l1;
 				i += Drawable.width;
@@ -927,13 +937,13 @@ public class ThreeDimensionalCanvas extends Drawable {
 					i -= k;
 					k -= j;
 					for (j = lineOffsets[j]; --k >= 0; j += Drawable.width) {
-						flatRaster(Drawable.pixels, j, k1, 0, l >> 16, i1 >> 16);
+						flatRasterSerial(Drawable.pixels, j, k1, l >> 16, i1 >> 16);
 						l += l1;
 						i1 += i2;
 					}
 
 					while (--i >= 0) {
-						flatRaster(Drawable.pixels, j, k1, 0, l >> 16, j1 >> 16);
+						flatRasterSerial(Drawable.pixels, j, k1, l >> 16, j1 >> 16);
 						l += l1;
 						j1 += j2;
 						j += Drawable.width;
@@ -943,13 +953,13 @@ public class ThreeDimensionalCanvas extends Drawable {
 				i -= k;
 				k -= j;
 				for (j = lineOffsets[j]; --k >= 0; j += Drawable.width) {
-					flatRaster(Drawable.pixels, j, k1, 0, i1 >> 16, l >> 16);
+					flatRasterSerial(Drawable.pixels, j, k1, i1 >> 16, l >> 16);
 					l += l1;
 					i1 += i2;
 				}
 
 				while (--i >= 0) {
-					flatRaster(Drawable.pixels, j, k1, 0, j1 >> 16, l >> 16);
+					flatRasterSerial(Drawable.pixels, j, k1, j1 >> 16, l >> 16);
 					l += l1;
 					j1 += j2;
 					j += Drawable.width;
@@ -971,13 +981,13 @@ public class ThreeDimensionalCanvas extends Drawable {
 				k -= i;
 				i -= j;
 				for (j = lineOffsets[j]; --i >= 0; j += Drawable.width) {
-					flatRaster(Drawable.pixels, j, k1, 0, j1 >> 16, i1 >> 16);
+					flatRasterSerial(Drawable.pixels, j, k1, j1 >> 16, i1 >> 16);
 					j1 += l1;
 					i1 += i2;
 				}
 
 				while (--k >= 0) {
-					flatRaster(Drawable.pixels, j, k1, 0, l >> 16, i1 >> 16);
+					flatRasterSerial(Drawable.pixels, j, k1, l >> 16, i1 >> 16);
 					l += j2;
 					i1 += i2;
 					j += Drawable.width;
@@ -987,13 +997,13 @@ public class ThreeDimensionalCanvas extends Drawable {
 			k -= i;
 			i -= j;
 			for (j = lineOffsets[j]; --i >= 0; j += Drawable.width) {
-				flatRaster(Drawable.pixels, j, k1, 0, i1 >> 16, j1 >> 16);
+				flatRasterSerial(Drawable.pixels, j, k1, i1 >> 16, j1 >> 16);
 				j1 += l1;
 				i1 += i2;
 			}
 
 			while (--k >= 0) {
-				flatRaster(Drawable.pixels, j, k1, 0, i1 >> 16, l >> 16);
+				flatRasterSerial(Drawable.pixels, j, k1, i1 >> 16, l >> 16);
 				l += j2;
 				i1 += i2;
 				j += Drawable.width;
@@ -1022,13 +1032,13 @@ public class ThreeDimensionalCanvas extends Drawable {
 				j -= i;
 				i -= k;
 				for (k = lineOffsets[k]; --i >= 0; k += Drawable.width) {
-					flatRaster(Drawable.pixels, k, k1, 0, i1 >> 16, j1 >> 16);
+					flatRasterSerial(Drawable.pixels, k, k1, i1 >> 16, j1 >> 16);
 					i1 += i2;
 					j1 += j2;
 				}
 
 				while (--j >= 0) {
-					flatRaster(Drawable.pixels, k, k1, 0, i1 >> 16, l >> 16);
+					flatRasterSerial(Drawable.pixels, k, k1, i1 >> 16, l >> 16);
 					i1 += i2;
 					l += l1;
 					k += Drawable.width;
@@ -1038,13 +1048,13 @@ public class ThreeDimensionalCanvas extends Drawable {
 			j -= i;
 			i -= k;
 			for (k = lineOffsets[k]; --i >= 0; k += Drawable.width) {
-				flatRaster(Drawable.pixels, k, k1, 0, j1 >> 16, i1 >> 16);
+				flatRasterSerial(Drawable.pixels, k, k1, j1 >> 16, i1 >> 16);
 				i1 += i2;
 				j1 += j2;
 			}
 
 			while (--j >= 0) {
-				flatRaster(Drawable.pixels, k, k1, 0, l >> 16, i1 >> 16);
+				flatRasterSerial(Drawable.pixels, k, k1, l >> 16, i1 >> 16);
 				i1 += i2;
 				l += l1;
 				k += Drawable.width;
@@ -1066,13 +1076,13 @@ public class ThreeDimensionalCanvas extends Drawable {
 			i -= j;
 			j -= k;
 			for (k = lineOffsets[k]; --j >= 0; k += Drawable.width) {
-				flatRaster(Drawable.pixels, k, k1, 0, l >> 16, j1 >> 16);
+				flatRasterSerial(Drawable.pixels, k, k1, l >> 16, j1 >> 16);
 				l += i2;
 				j1 += j2;
 			}
 
 			while (--i >= 0) {
-				flatRaster(Drawable.pixels, k, k1, 0, i1 >> 16, j1 >> 16);
+				flatRasterSerial(Drawable.pixels, k, k1, i1 >> 16, j1 >> 16);
 				i1 += l1;
 				j1 += j2;
 				k += Drawable.width;
@@ -1082,13 +1092,13 @@ public class ThreeDimensionalCanvas extends Drawable {
 		i -= j;
 		j -= k;
 		for (k = lineOffsets[k]; --j >= 0; k += Drawable.width) {
-			flatRaster(Drawable.pixels, k, k1, 0, j1 >> 16, l >> 16);
+			flatRasterSerial(Drawable.pixels, k, k1, j1 >> 16, l >> 16);
 			l += i2;
 			j1 += j2;
 		}
 
 		while (--i >= 0) {
-			flatRaster(Drawable.pixels, k, k1, 0, j1 >> 16, i1 >> 16);
+			flatRasterSerial(Drawable.pixels, k, k1, j1 >> 16, i1 >> 16);
 			i1 += l1;
 			j1 += j2;
 			k += Drawable.width;
@@ -1098,6 +1108,11 @@ public class ThreeDimensionalCanvas extends Drawable {
 	public static void flatRaster(int ai[], int i, int j, int k, int l, int i1) {
 		if (ParallelRasterizer.recordFlat(ai, i, j, k, l, i1))
 			return;
+		flatRasterSerial(ai, i, j, l, i1);
+	}
+
+	private static void flatRasterSerial(int ai[], int i, int j, int l, int i1) {
+		int k;
 		if (hClip) {
 			if (i1 > Drawable.lastPixelX)
 				i1 = Drawable.lastPixelX;
@@ -1138,6 +1153,9 @@ public class ThreeDimensionalCanvas extends Drawable {
 									   int l2, int i3, int j3, int k3, int l3, int i4, int j4, int k4) {
 		int ai[] = getTexels(k4);
 		aBoolean1529 = !aBooleanArray1541[k4];
+		if (ParallelRasterizer.recordTextureTriangle(Drawable.pixels, ai, i, j, k, l, i1, j1, k1, l1, i2,
+				j2, k2, l2, i3, j3, k3, l3, i4, j4))
+			return;
 		k2 = j2 - k2;
 		j3 = i3 - j3;
 		i4 = l3 - i4;
@@ -1204,7 +1222,7 @@ public class ThreeDimensionalCanvas extends Drawable {
 					j -= i;
 					i = lineOffsets[i];
 					while (--j >= 0) {
-						textureRaster(Drawable.pixels, ai, 0, 0, i, j1 >> 16, l >> 16, i2 >> 8, k1 >> 8,
+						textureRasterSerial(Drawable.pixels, ai, 0, 0, i, j1 >> 16, l >> 16, i2 >> 8, k1 >> 8,
 								l4, k5, j6, i5, l5, k6);
 						j1 += i8;
 						l += i7;
@@ -1216,7 +1234,7 @@ public class ThreeDimensionalCanvas extends Drawable {
 						j6 += l6;
 					}
 					while (--k >= 0) {
-						textureRaster(Drawable.pixels, ai, 0, 0, i, j1 >> 16, i1 >> 16, i2 >> 8, l1 >> 8,
+						textureRasterSerial(Drawable.pixels, ai, 0, 0, i, j1 >> 16, i1 >> 16, i2 >> 8, l1 >> 8,
 								l4, k5, j6, i5, l5, k6);
 						j1 += i8;
 						i1 += k7;
@@ -1233,7 +1251,7 @@ public class ThreeDimensionalCanvas extends Drawable {
 				j -= i;
 				i = lineOffsets[i];
 				while (--j >= 0) {
-					textureRaster(Drawable.pixels, ai, 0, 0, i, l >> 16, j1 >> 16, k1 >> 8, i2 >> 8, l4,
+					textureRasterSerial(Drawable.pixels, ai, 0, 0, i, l >> 16, j1 >> 16, k1 >> 8, i2 >> 8, l4,
 							k5, j6, i5, l5, k6);
 					j1 += i8;
 					l += i7;
@@ -1245,7 +1263,7 @@ public class ThreeDimensionalCanvas extends Drawable {
 					j6 += l6;
 				}
 				while (--k >= 0) {
-					textureRaster(Drawable.pixels, ai, 0, 0, i, i1 >> 16, j1 >> 16, l1 >> 8, i2 >> 8, l4,
+					textureRasterSerial(Drawable.pixels, ai, 0, 0, i, i1 >> 16, j1 >> 16, l1 >> 8, i2 >> 8, l4,
 							k5, j6, i5, l5, k6);
 					j1 += i8;
 					i1 += k7;
@@ -1283,7 +1301,7 @@ public class ThreeDimensionalCanvas extends Drawable {
 				k -= i;
 				i = lineOffsets[i];
 				while (--k >= 0) {
-					textureRaster(Drawable.pixels, ai, 0, 0, i, i1 >> 16, l >> 16, l1 >> 8, k1 >> 8, l4,
+					textureRasterSerial(Drawable.pixels, ai, 0, 0, i, i1 >> 16, l >> 16, l1 >> 8, k1 >> 8, l4,
 							k5, j6, i5, l5, k6);
 					i1 += i8;
 					l += i7;
@@ -1295,7 +1313,7 @@ public class ThreeDimensionalCanvas extends Drawable {
 					j6 += l6;
 				}
 				while (--j >= 0) {
-					textureRaster(Drawable.pixels, ai, 0, 0, i, j1 >> 16, l >> 16, i2 >> 8, k1 >> 8, l4,
+					textureRasterSerial(Drawable.pixels, ai, 0, 0, i, j1 >> 16, l >> 16, i2 >> 8, k1 >> 8, l4,
 							k5, j6, i5, l5, k6);
 					j1 += k7;
 					l += i7;
@@ -1312,7 +1330,7 @@ public class ThreeDimensionalCanvas extends Drawable {
 			k -= i;
 			i = lineOffsets[i];
 			while (--k >= 0) {
-				textureRaster(Drawable.pixels, ai, 0, 0, i, l >> 16, i1 >> 16, k1 >> 8, l1 >> 8, l4, k5,
+				textureRasterSerial(Drawable.pixels, ai, 0, 0, i, l >> 16, i1 >> 16, k1 >> 8, l1 >> 8, l4, k5,
 						j6, i5, l5, k6);
 				i1 += i8;
 				l += i7;
@@ -1324,7 +1342,7 @@ public class ThreeDimensionalCanvas extends Drawable {
 				j6 += l6;
 			}
 			while (--j >= 0) {
-				textureRaster(Drawable.pixels, ai, 0, 0, i, l >> 16, j1 >> 16, k1 >> 8, i2 >> 8, l4, k5,
+				textureRasterSerial(Drawable.pixels, ai, 0, 0, i, l >> 16, j1 >> 16, k1 >> 8, i2 >> 8, l4, k5,
 						j6, i5, l5, k6);
 				j1 += k7;
 				l += i7;
@@ -1370,7 +1388,7 @@ public class ThreeDimensionalCanvas extends Drawable {
 					k -= j;
 					j = lineOffsets[j];
 					while (--k >= 0) {
-						textureRaster(Drawable.pixels, ai, 0, 0, j, l >> 16, i1 >> 16, k1 >> 8, l1 >> 8,
+						textureRasterSerial(Drawable.pixels, ai, 0, 0, j, l >> 16, i1 >> 16, k1 >> 8, l1 >> 8,
 								l4, k5, j6, i5, l5, k6);
 						l += i7;
 						i1 += k7;
@@ -1382,7 +1400,7 @@ public class ThreeDimensionalCanvas extends Drawable {
 						j6 += l6;
 					}
 					while (--i >= 0) {
-						textureRaster(Drawable.pixels, ai, 0, 0, j, l >> 16, j1 >> 16, k1 >> 8, i2 >> 8,
+						textureRasterSerial(Drawable.pixels, ai, 0, 0, j, l >> 16, j1 >> 16, k1 >> 8, i2 >> 8,
 								l4, k5, j6, i5, l5, k6);
 						l += i7;
 						j1 += i8;
@@ -1399,7 +1417,7 @@ public class ThreeDimensionalCanvas extends Drawable {
 				k -= j;
 				j = lineOffsets[j];
 				while (--k >= 0) {
-					textureRaster(Drawable.pixels, ai, 0, 0, j, i1 >> 16, l >> 16, l1 >> 8, k1 >> 8, l4,
+					textureRasterSerial(Drawable.pixels, ai, 0, 0, j, i1 >> 16, l >> 16, l1 >> 8, k1 >> 8, l4,
 							k5, j6, i5, l5, k6);
 					l += i7;
 					i1 += k7;
@@ -1411,7 +1429,7 @@ public class ThreeDimensionalCanvas extends Drawable {
 					j6 += l6;
 				}
 				while (--i >= 0) {
-					textureRaster(Drawable.pixels, ai, 0, 0, j, j1 >> 16, l >> 16, i2 >> 8, k1 >> 8, l4,
+					textureRasterSerial(Drawable.pixels, ai, 0, 0, j, j1 >> 16, l >> 16, i2 >> 8, k1 >> 8, l4,
 							k5, j6, i5, l5, k6);
 					l += i7;
 					j1 += i8;
@@ -1449,7 +1467,7 @@ public class ThreeDimensionalCanvas extends Drawable {
 				i -= j;
 				j = lineOffsets[j];
 				while (--i >= 0) {
-					textureRaster(Drawable.pixels, ai, 0, 0, j, j1 >> 16, i1 >> 16, i2 >> 8, l1 >> 8, l4,
+					textureRasterSerial(Drawable.pixels, ai, 0, 0, j, j1 >> 16, i1 >> 16, i2 >> 8, l1 >> 8, l4,
 							k5, j6, i5, l5, k6);
 					j1 += i7;
 					i1 += k7;
@@ -1461,7 +1479,7 @@ public class ThreeDimensionalCanvas extends Drawable {
 					j6 += l6;
 				}
 				while (--k >= 0) {
-					textureRaster(Drawable.pixels, ai, 0, 0, j, l >> 16, i1 >> 16, k1 >> 8, l1 >> 8, l4,
+					textureRasterSerial(Drawable.pixels, ai, 0, 0, j, l >> 16, i1 >> 16, k1 >> 8, l1 >> 8, l4,
 							k5, j6, i5, l5, k6);
 					l += i8;
 					i1 += k7;
@@ -1478,7 +1496,7 @@ public class ThreeDimensionalCanvas extends Drawable {
 			i -= j;
 			j = lineOffsets[j];
 			while (--i >= 0) {
-				textureRaster(Drawable.pixels, ai, 0, 0, j, i1 >> 16, j1 >> 16, l1 >> 8, i2 >> 8, l4, k5,
+				textureRasterSerial(Drawable.pixels, ai, 0, 0, j, i1 >> 16, j1 >> 16, l1 >> 8, i2 >> 8, l4, k5,
 						j6, i5, l5, k6);
 				j1 += i7;
 				i1 += k7;
@@ -1490,7 +1508,7 @@ public class ThreeDimensionalCanvas extends Drawable {
 				j6 += l6;
 			}
 			while (--k >= 0) {
-				textureRaster(Drawable.pixels, ai, 0, 0, j, i1 >> 16, l >> 16, l1 >> 8, k1 >> 8, l4, k5,
+				textureRasterSerial(Drawable.pixels, ai, 0, 0, j, i1 >> 16, l >> 16, l1 >> 8, k1 >> 8, l4, k5,
 						j6, i5, l5, k6);
 				l += i8;
 				i1 += k7;
@@ -1535,7 +1553,7 @@ public class ThreeDimensionalCanvas extends Drawable {
 				i -= k;
 				k = lineOffsets[k];
 				while (--i >= 0) {
-					textureRaster(Drawable.pixels, ai, 0, 0, k, i1 >> 16, j1 >> 16, l1 >> 8, i2 >> 8, l4,
+					textureRasterSerial(Drawable.pixels, ai, 0, 0, k, i1 >> 16, j1 >> 16, l1 >> 8, i2 >> 8, l4,
 							k5, j6, i5, l5, k6);
 					i1 += k7;
 					j1 += i8;
@@ -1547,7 +1565,7 @@ public class ThreeDimensionalCanvas extends Drawable {
 					j6 += l6;
 				}
 				while (--j >= 0) {
-					textureRaster(Drawable.pixels, ai, 0, 0, k, i1 >> 16, l >> 16, l1 >> 8, k1 >> 8, l4,
+					textureRasterSerial(Drawable.pixels, ai, 0, 0, k, i1 >> 16, l >> 16, l1 >> 8, k1 >> 8, l4,
 							k5, j6, i5, l5, k6);
 					i1 += k7;
 					l += i7;
@@ -1564,7 +1582,7 @@ public class ThreeDimensionalCanvas extends Drawable {
 			i -= k;
 			k = lineOffsets[k];
 			while (--i >= 0) {
-				textureRaster(Drawable.pixels, ai, 0, 0, k, j1 >> 16, i1 >> 16, i2 >> 8, l1 >> 8, l4, k5,
+				textureRasterSerial(Drawable.pixels, ai, 0, 0, k, j1 >> 16, i1 >> 16, i2 >> 8, l1 >> 8, l4, k5,
 						j6, i5, l5, k6);
 				i1 += k7;
 				j1 += i8;
@@ -1576,7 +1594,7 @@ public class ThreeDimensionalCanvas extends Drawable {
 				j6 += l6;
 			}
 			while (--j >= 0) {
-				textureRaster(Drawable.pixels, ai, 0, 0, k, l >> 16, i1 >> 16, k1 >> 8, l1 >> 8, l4, k5,
+				textureRasterSerial(Drawable.pixels, ai, 0, 0, k, l >> 16, i1 >> 16, k1 >> 8, l1 >> 8, l4, k5,
 						j6, i5, l5, k6);
 				i1 += k7;
 				l += i7;
@@ -1614,7 +1632,7 @@ public class ThreeDimensionalCanvas extends Drawable {
 			j -= k;
 			k = lineOffsets[k];
 			while (--j >= 0) {
-				textureRaster(Drawable.pixels, ai, 0, 0, k, l >> 16, j1 >> 16, k1 >> 8, i2 >> 8, l4, k5,
+				textureRasterSerial(Drawable.pixels, ai, 0, 0, k, l >> 16, j1 >> 16, k1 >> 8, i2 >> 8, l4, k5,
 						j6, i5, l5, k6);
 				l += k7;
 				j1 += i8;
@@ -1626,7 +1644,7 @@ public class ThreeDimensionalCanvas extends Drawable {
 				j6 += l6;
 			}
 			while (--i >= 0) {
-				textureRaster(Drawable.pixels, ai, 0, 0, k, i1 >> 16, j1 >> 16, l1 >> 8, i2 >> 8, l4, k5,
+				textureRasterSerial(Drawable.pixels, ai, 0, 0, k, i1 >> 16, j1 >> 16, l1 >> 8, i2 >> 8, l4, k5,
 						j6, i5, l5, k6);
 				i1 += i7;
 				j1 += i8;
@@ -1643,7 +1661,7 @@ public class ThreeDimensionalCanvas extends Drawable {
 		j -= k;
 		k = lineOffsets[k];
 		while (--j >= 0) {
-			textureRaster(Drawable.pixels, ai, 0, 0, k, j1 >> 16, l >> 16, i2 >> 8, k1 >> 8, l4, k5, j6,
+			textureRasterSerial(Drawable.pixels, ai, 0, 0, k, j1 >> 16, l >> 16, i2 >> 8, k1 >> 8, l4, k5, j6,
 					i5, l5, k6);
 			l += k7;
 			j1 += i8;
@@ -1655,7 +1673,7 @@ public class ThreeDimensionalCanvas extends Drawable {
 			j6 += l6;
 		}
 		while (--i >= 0) {
-			textureRaster(Drawable.pixels, ai, 0, 0, k, j1 >> 16, i1 >> 16, i2 >> 8, l1 >> 8, l4, k5, j6,
+			textureRasterSerial(Drawable.pixels, ai, 0, 0, k, j1 >> 16, i1 >> 16, i2 >> 8, l1 >> 8, l4, k5, j6,
 					i5, l5, k6);
 			i1 += i7;
 			j1 += i8;
@@ -1672,6 +1690,11 @@ public class ThreeDimensionalCanvas extends Drawable {
 									 int i2, int j2, int k2, int l2, int i3) {
 		if (ParallelRasterizer.recordTexture(ai, ai1, i, j, k, l, i1, j1, k1, l1, i2, j2, k2, l2, i3))
 			return;
+		textureRasterSerial(ai, ai1, i, j, k, l, i1, j1, k1, l1, i2, j2, k2, l2, i3);
+	}
+
+	private static void textureRasterSerial(int ai[], int ai1[], int i, int j, int k, int l, int i1, int j1, int k1, int l1,
+											int i2, int j2, int k2, int l2, int i3) {
 		if (l >= i1) {
             return;
         }
