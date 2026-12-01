@@ -2,6 +2,8 @@
 // Jad home page: http://www.kpdus.com/jad.html
 // Decompiler options: packimports(3) 
 
+import java.util.Arrays;
+
 public class ObjectDefinition {
 
     public ObjectDefinition() {
@@ -17,7 +19,7 @@ public class ObjectDefinition {
     public boolean aBoolean759;
     public int anInt760;
     public int anInt761;
-    public static LruHashTable aClass33_762 = new LruHashTable(40);
+    public static LruHashTable aClass33_762 = new LruHashTable(512);
     public int anIntArray763[];
     public int anInt764;
     public boolean aBoolean765;
@@ -38,6 +40,7 @@ public class ObjectDefinition {
     public int anInt780;
     public int anInt781;
     public static ObjectDefinition[] cache;
+    private static boolean cachedLowMemory;
     public byte[] description;
     public byte aByte784;
     public int anInt785;
@@ -67,16 +70,23 @@ public class ObjectDefinition {
     public boolean aBoolean810;
 
     public static ObjectDefinition forId(int id) {
-        for (int j = 0; j < 20; j++)
-            if (cache[j].id == id)
-                return cache[j];
-
-        cachePos = (cachePos + 1) % 20;
-        ObjectDefinition def = cache[cachePos];
+        if (cachedLowMemory != lowMemory) {
+            Arrays.fill(cache, null);
+            cachedLowMemory = lowMemory;
+        }
+        if (id < 0 || id >= cache.length) {
+            id = 0;
+        }
+        ObjectDefinition def = cache[id];
+        if (def != null) {
+            return def;
+        }
+        def = new ObjectDefinition();
         buf.position = indices[id];
         def.id = id;
         def.reset();
         def.init(buf);
+        cache[id] = def;
         return def;
     }
 
@@ -126,9 +136,8 @@ public class ObjectDefinition {
             pos += buf.getShort();
         }
 
-        cache = new ObjectDefinition[20];
-        for (int k = 0; k < 20; k++)
-            cache[k] = new ObjectDefinition();
+        cache = new ObjectDefinition[count];
+        cachedLowMemory = lowMemory;
 
     }
 
