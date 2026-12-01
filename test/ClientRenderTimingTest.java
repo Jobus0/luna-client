@@ -336,21 +336,21 @@ public final class ClientRenderTimingTest {
                 check(game.handleClientCommand(command), "missing distance is handled locally");
             }
             check(game.outBuffer.position == 0, "performance commands send no server packets");
-            for (int threads : new int[] {0, 1, 2, 4}) {
+            for (int threads : new int[] {0, 1, 2, 4, 8, 16}) {
                 check(game.handleClientCommand("::renderthreads " + threads),
                         "render-worker selection is handled locally");
                 check(ParallelRasterizer.getThreadCount() == threads,
                         "render-worker selection can enable and disable parallel drawing");
             }
-            for (String invalid : new String[] {"", "-1", "5", "word"}) {
+            for (String invalid : new String[] {"", "-1", "17", "word"}) {
                 game.handleClientCommand("::renderthreads " + invalid);
-                check(ParallelRasterizer.getThreadCount() == 4,
+                check(ParallelRasterizer.getThreadCount() == 16,
                         "invalid worker counts preserve the existing choice");
             }
             check(game.outBuffer.position == 0, "render-worker commands send no server packets");
             java.util.Properties saved = luna.ClientConfigurationFixture.read(luna.ClientConfiguration.get().path());
             check(saved.getProperty("targetFps").equals("240")
-                            && saved.getProperty("renderThreads").equals("4")
+                            && saved.getProperty("renderThreads").equals("16")
                             && saved.getProperty("drawDistance").equals("27"),
                     "successful performance commands persist together in the selected root file");
             check(!game.handleClientCommand("::unrelated"), "unrelated commands retain normal routing");

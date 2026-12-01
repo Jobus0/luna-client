@@ -15,7 +15,7 @@ import java.util.concurrent.atomic.AtomicInteger;
  */
 public final class ParallelRasterizer {
 
-    static final int MAX_THREADS = 4;
+    static final int MAX_THREADS = 16;
     public static final int DEFAULT_THREAD_COUNT = luna.ClientConfiguration.get().integer("renderThreads", 0, MAX_THREADS);
     public static final int MIN_PARALLEL_PIXELS = 900 * 600;
     private static final int TYPE_GOURAUD_SPAN = 1;
@@ -30,7 +30,7 @@ public final class ParallelRasterizer {
     static final int LOW_MEMORY = 32;
     static final int OPAQUE_TEXTURE = 64;
     private static final int HAS_ALPHA = 128;
-    private static final int MAX_BANDS = 64;
+    private static final int MAX_BANDS = 128;
     private static final int INITIAL_CMD_INTS = 64 * 1024;
     private static final int MAX_CMD_INTS = 4 * 1024 * 1024;
     private static final int INITIAL_TEXELS = 256;

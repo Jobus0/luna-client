@@ -801,13 +801,14 @@ public class client extends JagApplet {
         if (input.equals("::renderthreads") || input.startsWith("::renderthreads ")) {
             try {
                 int threads = Integer.parseInt(input.substring("::renderthreads".length()).trim());
-                if (threads < 0 || threads > 4)
+                if (threads < 0 || threads > ParallelRasterizer.MAX_THREADS)
                     throw new IllegalArgumentException();
                 ParallelRasterizer.setThreadCount(threads);
                 saveClientPreference("renderThreads", threads);
                 pushMessage("", (byte) -123, "Render threads: " + ParallelRasterizer.getThreadCount() + ".", 0);
             } catch (IllegalArgumentException exception) {
-                pushMessage("", (byte) -123, "Usage: ::renderthreads 0..4 (0 or 1 uses one thread)", 0);
+                pushMessage("", (byte) -123,
+                        "Usage: ::renderthreads 0.." + ParallelRasterizer.MAX_THREADS + " (0 or 1 uses one thread)", 0);
             }
             return true;
         }

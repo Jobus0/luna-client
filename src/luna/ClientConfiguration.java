@@ -311,7 +311,7 @@ public final class ClientConfiguration {
         for (String key : List.of("width", "defaultWidth")) integer(key, 765, 32768);
         for (String key : List.of("height", "defaultHeight")) integer(key, 503, 32768);
         integer("targetFps", 1, 1000);
-        integer("renderThreads", 0, 4);
+        integer("renderThreads", 0, 16);
         integer("drawDistance", 0, 27);
         integer("brightness", 1, 4);
         integer("musicVolume", 0, 4);
