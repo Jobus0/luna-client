@@ -22,6 +22,7 @@ public final class JagImageProducerTest {
             nativeDrawing();
             changingPixels();
             replacementPixels();
+            sharedBufferStorage();
             consumerCompatibility();
             System.out.println("JagImageProducerTest passed");
         }
@@ -61,6 +62,19 @@ public final class JagImageProducerTest {
             assertDrawing(producer, 1F, false);
             assertDrawing(producer, 0.5F, true);
         }
+    }
+
+    private static void sharedBufferStorage() {
+        BufferedImage back = new BufferedImage(37, 23, BufferedImage.TYPE_INT_RGB);
+        JagImageProducer producer = new JagImageProducer(back);
+        check(producer.sharesImage(back), "shared producer reports matching back buffer");
+        check(!producer.sharesImage(new BufferedImage(37, 23, BufferedImage.TYPE_INT_RGB)),
+                "shared producer rejects a different image instance");
+        producer.pixels[5] = 0x456789;
+        check((back.getRGB(5, 0) & 0xffffff) == 0x456789,
+                "writing to shared producer pixels updates the back buffer directly");
+        producer.pixels = new int[37 * 23];
+        check(!producer.sharesImage(back), "replacing pixels clears shared-image status");
     }
 
     private static void consumerCompatibility() {

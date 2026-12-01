@@ -12,6 +12,7 @@ import java.awt.Graphics2D;
 import java.awt.Rectangle;
 import java.awt.event.KeyEvent;
 import java.awt.geom.AffineTransform;
+import java.awt.image.BufferedImage;
 import java.io.DataInputStream;
 import java.io.EOFException;
 import java.io.IOException;
@@ -597,6 +598,7 @@ public class client extends JagApplet {
      * Separate presentation buffers for the rounded, native-sized resizable panels.
      */
     private ResizableUi resizableUi;
+    private boolean resizableFrameDrawn;
 
     /**
      * Coordinate space retained while a scrollbar thumb is held outside its panel.
@@ -708,6 +710,7 @@ public class client extends JagApplet {
         invalidateFramePresentation();
         layout = ClientLayout.create(clientSize == 1, clientWidth, clientHeight);
         resizableUi = layout.resizable ? new ResizableUi(layout, clientWidth, clientHeight) : null;
+        resizableFrameDrawn = false;
         // the line offsets must match the width of the image that is drawn into
         ThreeDimensionalCanvas.init3D(clientWidth, clientHeight);
         clientEntireOffsets = ThreeDimensionalCanvas.lineOffsets;
@@ -744,7 +747,7 @@ public class client extends JagApplet {
         if (isLoggedIn) {
             // rebuild the game screen for the new layout, a full screen interface is redrawn at the new size
             super.imageProducer = null;
-            gameViewportImage = new JagImageProducer(layout.viewport.width, layout.viewport.height, getParentComponent());
+            gameViewportImage = createGameViewportImage();
             Drawable.clearScreen();
             initUI();
         }
@@ -6111,14 +6114,10 @@ public class client extends JagApplet {
             ClientPerformance.end(ClientPerformance.UI, interfaceStarted);
             return;
         }
-        if (resizableUi != null) {
-            resizableUi.beginFrame();
-            aBoolean1181 = true;
-            aBoolean1240 = true;
-            aBoolean950 = true;
-            aBoolean1212 = true;
-        }
-        if (shouldRenderUI) {
+        boolean redrawAllPanels = shouldRenderUI
+                || (resizableUi != null && !resizableFrameDrawn);
+        if (redrawAllPanels) {
+            boolean uiRedrawRequested = shouldRenderUI;
             initUI();
             shouldRenderUI = false;
             if (!layout.resizable) {
@@ -6132,28 +6131,33 @@ public class client extends JagApplet {
                 uiSideRockLeft1.drawImage(layout.frameRockLeft, super.graphics);
                 uiSideChatboxRight.drawImage(layout.frameChatboxRight, super.graphics);
                 uiSideChatboxTop.drawImage(layout.frameChatboxTop, super.graphics);
+            } else if (resizableUi != null) {
+                resizableUi.beginFrame();
+                drawResizableFrame();
+                resizableFrameDrawn = true;
             }
             aBoolean1181 = true;
             aBoolean1240 = true;
             aBoolean950 = true;
             aBoolean1212 = true;
             if (loadingStage != 2) {
-                gameViewportImage.drawImage(layout.viewport, super.graphics);
+                if (!gameViewportImage.sharesImage(getBackBuffer()) || layout.viewport.x != 0 || layout.viewport.y != 0) {
+                    gameViewportImage.drawImage(layout.viewport, super.graphics);
+                }
                 drawPanel(aClass18_1157, layout.minimap, ClientLayout.MINIMAP_ALPHA);
             }
-            anInt1237++;
-            if (anInt1237 > 85) {
-                anInt1237 = 0;
-                outBuffer.putOpcode(168);
+            if (uiRedrawRequested) {
+                anInt1237++;
+                if (anInt1237 > 85) {
+                    anInt1237 = 0;
+                    outBuffer.putOpcode(168);
+                }
             }
         }
         if (loadingStage == 2) {
             ClientPerformance.end(ClientPerformance.UI, interfaceStarted);
             drawGameViewport();
             interfaceStarted = ClientPerformance.begin(ClientPerformance.UI);
-        }
-        if (resizableUi != null) {
-            drawResizableFrame();
         }
         if (isContextMenuActive && anInt1304 == 1)
             aBoolean1181 = true;
@@ -10337,7 +10341,7 @@ public class client extends JagApplet {
         Drawable.clearScreen();
         mapback_1186.drawSprite(0, 0);
         inventoryImage = new JagImageProducer(190, 261, getParentComponent());
-        gameViewportImage = new JagImageProducer(layout.viewport.width, layout.viewport.height, getParentComponent());
+        gameViewportImage = createGameViewportImage();
         Drawable.clearScreen();
         chatboxButtons = new JagImageProducer(496, 50, getParentComponent());
         aClass18_1109 = new JagImageProducer(269, 37, getParentComponent());
@@ -10438,7 +10442,9 @@ public class client extends JagApplet {
                 fontChatboxButtons.drawHorizontallyCenteredString(centerX + 1, j, 0, s);
                 fontChatboxButtons.drawHorizontallyCenteredString(centerX, j - 1, 0xffffff, s);
             }
-            gameViewportImage.drawImage(layout.viewport, super.graphics);
+            if (!gameViewportImage.sharesImage(getBackBuffer()) || layout.viewport.x != 0 || layout.viewport.y != 0) {
+                gameViewportImage.drawImage(layout.viewport, super.graphics);
+            }
             presentBackBuffer();
             return;
         }
@@ -12006,6 +12012,7 @@ public class client extends JagApplet {
         aClass18_1109 = null;
         aClass18_1110 = null;
         super.imageProducer = new JagImageProducer(clientWidth, clientHeight, getParentComponent());
+        resizableFrameDrawn = false;
         shouldRenderUI = true;
     }
 
@@ -12244,8 +12251,36 @@ public class client extends JagApplet {
         }
     }
 
+    private JagImageProducer createGameViewportImage() {
+        BufferedImage back = getBackBuffer();
+        if (layout.resizable && layout.viewport.x == 0 && layout.viewport.y == 0
+                && back != null && back.getWidth() == layout.viewport.width
+                && back.getHeight() == layout.viewport.height) {
+            return new JagImageProducer(back);
+        }
+        return new JagImageProducer(layout.viewport.width, layout.viewport.height, getParentComponent());
+    }
+
+    private void syncViewportBackBuffer() {
+        if (!layout.resizable || gameViewportImage == null) {
+            return;
+        }
+        BufferedImage back = getBackBuffer();
+        if (back != null && layout.viewport.x == 0 && layout.viewport.y == 0
+                && back.getWidth() == layout.viewport.width && back.getHeight() == layout.viewport.height) {
+            if (!gameViewportImage.sharesImage(back)) {
+                gameViewportImage = new JagImageProducer(back);
+                ThreeDimensionalCanvas.lineOffsets = gameViewportOffsets;
+            }
+        } else if (gameViewportImage.sharesImage(back)) {
+            gameViewportImage = new JagImageProducer(layout.viewport.width, layout.viewport.height, getParentComponent());
+            ThreeDimensionalCanvas.lineOffsets = gameViewportOffsets;
+        }
+    }
+
     public void drawGameViewport() {
         long preparationStarted = ClientPerformance.begin(ClientPerformance.SCENE_PREP);
+        syncViewportBackBuffer();
         tickCounter1138++;
         addPlayersToSceneGraph(true);
         addNpcsToScenegraph(true);
@@ -12322,7 +12357,9 @@ public class client extends JagApplet {
         draw3dScreen();
         ClientPerformance.end(ClientPerformance.OVERLAYS, overlayStarted);
         long copyStarted = ClientPerformance.begin(ClientPerformance.FRAMEBUFFER_COPY);
-        gameViewportImage.drawImage(layout.viewport, super.graphics);
+        if (!gameViewportImage.sharesImage(getBackBuffer()) || layout.viewport.x != 0 || layout.viewport.y != 0) {
+            gameViewportImage.drawImage(layout.viewport, super.graphics);
+        }
         ClientPerformance.end(ClientPerformance.FRAMEBUFFER_COPY, copyStarted);
         anInt1216 = i1;
         anInt1217 = j1;

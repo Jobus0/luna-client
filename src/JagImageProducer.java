@@ -34,6 +34,20 @@ public class JagImageProducer implements ImageProducer, ImageObserver {
 		pushPixels();
 	}
 
+	public JagImageProducer(BufferedImage sharedBuffer) {
+		this.width = sharedBuffer.getWidth();
+		this.height = sharedBuffer.getHeight();
+		this.imagePixels = ((DataBufferInt) sharedBuffer.getRaster().getDataBuffer()).getData();
+		this.pixels = imagePixels;
+		this.colorModel = new DirectColorModel(32, 0xff0000, 65280, 255);
+		this.image = sharedBuffer;
+		pushPixels();
+	}
+
+	public boolean sharesImage(BufferedImage buffer) {
+		return buffer != null && image == buffer && pixels == imagePixels;
+	}
+
 	public void pushPixels() {
 		Drawable.putPixels(width, height, pixels);
 	}

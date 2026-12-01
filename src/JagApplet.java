@@ -161,6 +161,13 @@ public class JagApplet extends Applet implements Runnable, MouseListener, MouseM
 	}
 
 	/**
+	 * Exposes the current software back buffer so full-window viewports can render directly into it.
+	 */
+	protected BufferedImage getBackBuffer() {
+		return backBuffer;
+	}
+
+	/**
 	 * Copies the back buffer to the window. This is the only place the game output reaches the screen.
 	 */
 	public void presentBackBuffer() {

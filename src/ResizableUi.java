@@ -7,8 +7,7 @@ import java.awt.geom.Area;
 import java.awt.geom.RoundRectangle2D;
 import java.awt.image.BufferedImage;
 import java.awt.image.DataBufferInt;
-import java.util.HashMap;
-import java.util.Map;
+import java.util.Arrays;
 
 /**
  * Rounds the resizable panels while retaining their original dimensions, pixels and drawing coordinates.
@@ -29,7 +28,6 @@ public final class ResizableUi {
     private final Panel inventory;
     private final Panel chatbox;
     private final Panel minimap;
-    private final Map<Long, BufferedImage> pixelImages = new HashMap<>();
 
     public ResizableUi(ClientLayout layout, int width, int height) {
         if (width <= 0 || height <= 0) {
@@ -60,37 +58,75 @@ public final class ResizableUi {
     }
 
     /**
+     * Clears a single retained panel buffer and marks its rounded composite dirty.
+     */
+    public void clearPanel(int panelCode) {
+        panel(panelCode).clear();
+    }
+
+    /**
      * Creates a panel graphics context accepting the existing layout's global drawing coordinates.
      * The caller disposes this context after drawing.
      */
     public Graphics2D graphicsFor(int panelCode, int alpha) {
         Panel panel = panel(panelCode);
+        panel.dirty = true;
         Graphics2D graphics = panel.image.createGraphics();
         graphics.translate(-panel.source.x, -panel.source.y);
-        graphics.setComposite(AlphaComposite.getInstance(AlphaComposite.SRC_OVER,
+        graphics.setComposite(AlphaComposite.getInstance(AlphaComposite.SRC,
                 Math.max(0, Math.min(ClientLayout.OPAQUE, alpha)) / (float) ClientLayout.OPAQUE));
         return graphics;
     }
 
     /**
-     * Copies a native software-rendered component into its panel, reusing staging images between frames.
+     * Copies a native software-rendered component directly into its panel buffer.
      */
     public void drawPixels(int[] pixels, int width, int height, Rectangle logicalArea, int panelCode, int alpha) {
         if (width <= 0 || height <= 0 || (long) width * height > pixels.length
                 || logicalArea.width != width || logicalArea.height != height) {
             throw new IllegalArgumentException("Pixel data does not match the component dimensions");
         }
-        long key = (long) width << 32 | height & 0xffffffffL;
-        BufferedImage image = pixelImages.computeIfAbsent(key,
-                ignored -> new BufferedImage(width, height, BufferedImage.TYPE_INT_RGB));
-        int[] stagingPixels = ((DataBufferInt) image.getRaster().getDataBuffer()).getData();
-        System.arraycopy(pixels, 0, stagingPixels, 0, width * height);
-        Graphics2D graphics = graphicsFor(panelCode, alpha);
-        try {
-            graphics.drawImage(image, logicalArea.x, logicalArea.y, null);
-        } finally {
-            graphics.dispose();
+        Panel panel = panel(panelCode);
+        int dstX = logicalArea.x - panel.source.x;
+        int dstY = logicalArea.y - panel.source.y;
+        int srcX = 0;
+        int srcY = 0;
+        int copyWidth = width;
+        int copyHeight = height;
+        if (dstX < 0) {
+            srcX = -dstX;
+            copyWidth += dstX;
+            dstX = 0;
         }
+        if (dstY < 0) {
+            srcY = -dstY;
+            copyHeight += dstY;
+            dstY = 0;
+        }
+        int panelWidth = panel.source.width;
+        int panelHeight = panel.source.height;
+        if (dstX + copyWidth > panelWidth) {
+            copyWidth = panelWidth - dstX;
+        }
+        if (dstY + copyHeight > panelHeight) {
+            copyHeight = panelHeight - dstY;
+        }
+        if (copyWidth <= 0 || copyHeight <= 0) {
+            return;
+        }
+        int clampedAlpha = Math.max(0, Math.min(ClientLayout.OPAQUE, alpha));
+        int alphaByte = clampedAlpha == ClientLayout.OPAQUE ? 255
+                : Math.round(255f * clampedAlpha / (float) ClientLayout.OPAQUE);
+        int alphaMask = alphaByte << 24;
+        int[] target = panel.imagePixels;
+        for (int row = 0; row < copyHeight; row++) {
+            int srcRow = (srcY + row) * width + srcX;
+            int dstRow = (dstY + row) * panelWidth + dstX;
+            for (int col = 0; col < copyWidth; col++) {
+                target[dstRow + col] = alphaMask | (pixels[srcRow + col] & 0xffffff);
+            }
+        }
+        panel.dirty = true;
     }
 
     /**
@@ -161,9 +197,13 @@ public final class ResizableUi {
         private final Rectangle source;
         private final Rectangle destination;
         private final BufferedImage image;
-        private final BufferedImage mask;
         private final BufferedImage rounded;
-        private final boolean circularMinimap;
+        private final int[] imagePixels;
+        private final int[] roundedPixels;
+        private final byte[] maskAlpha;
+        private final int[] borderIndices;
+        private final int[] borderArgb;
+        private boolean dirty = true;
 
         private Panel(Rectangle source, Rectangle destination, int topLeftRadius) {
             this(source, destination, topLeftRadius, false);
@@ -176,10 +216,11 @@ public final class ResizableUi {
         private Panel(Rectangle source, Rectangle destination, int topLeftRadius, boolean circularMinimap, boolean cutSidebar) {
             this.source = new Rectangle(source);
             this.destination = destination;
-            this.circularMinimap = circularMinimap;
             image = new BufferedImage(source.width, source.height, BufferedImage.TYPE_INT_ARGB);
             rounded = new BufferedImage(source.width, source.height, BufferedImage.TYPE_INT_ARGB);
-            mask = new BufferedImage(source.width, source.height, BufferedImage.TYPE_INT_ARGB);
+            imagePixels = ((DataBufferInt) image.getRaster().getDataBuffer()).getData();
+            roundedPixels = ((DataBufferInt) rounded.getRaster().getDataBuffer()).getData();
+            BufferedImage mask = new BufferedImage(source.width, source.height, BufferedImage.TYPE_INT_ARGB);
             Graphics2D graphics = mask.createGraphics();
             try {
                 if (!cutSidebar) {
@@ -206,31 +247,94 @@ public final class ResizableUi {
             } finally {
                 graphics.dispose();
             }
-        }
-
-        private void clear() {
-            Graphics2D graphics = image.createGraphics();
-            try {
-                graphics.setComposite(AlphaComposite.Clear);
-                graphics.fillRect(0, 0, image.getWidth(), image.getHeight());
-            } finally {
-                graphics.dispose();
+            int[] maskPixels = ((DataBufferInt) mask.getRaster().getDataBuffer()).getData();
+            maskAlpha = new byte[maskPixels.length];
+            for (int index = 0; index < maskPixels.length; index++) {
+                maskAlpha[index] = (byte) (maskPixels[index] >>> 24);
+            }
+            if (circularMinimap) {
+                BufferedImage border = new BufferedImage(source.width, source.height, BufferedImage.TYPE_INT_ARGB);
+                Graphics2D borderGraphics = border.createGraphics();
+                try {
+                    borderGraphics.setComposite(AlphaComposite.SrcOver);
+                    ResizableMinimap.drawBorder(borderGraphics);
+                } finally {
+                    borderGraphics.dispose();
+                }
+                int[] borderPixels = ((DataBufferInt) border.getRaster().getDataBuffer()).getData();
+                int count = 0;
+                for (int pixel : borderPixels) {
+                    if ((pixel >>> 24) != 0) count++;
+                }
+                borderIndices = new int[count];
+                borderArgb = new int[count];
+                int out = 0;
+                for (int index = 0; index < borderPixels.length; index++) {
+                    int pixel = borderPixels[index];
+                    if ((pixel >>> 24) != 0) {
+                        borderIndices[out] = index;
+                        borderArgb[out] = pixel;
+                        out++;
+                    }
+                }
+            } else {
+                borderIndices = null;
+                borderArgb = null;
             }
         }
 
+        private void clear() {
+            Arrays.fill(imagePixels, 0);
+            dirty = true;
+        }
+
         private void present(Graphics2D target) {
-            Graphics2D graphics = rounded.createGraphics();
-            try {
-                graphics.setComposite(AlphaComposite.Src);
-                graphics.drawImage(image, 0, 0, null);
-                graphics.setComposite(AlphaComposite.DstIn);
-                graphics.drawImage(mask, 0, 0, null);
-                if (circularMinimap) {
-                    graphics.setComposite(AlphaComposite.SrcOver);
-                    ResizableMinimap.drawBorder(graphics);
+            if (dirty) {
+                int[] src = imagePixels;
+                int[] dst = roundedPixels;
+                byte[] alpha = maskAlpha;
+                for (int index = 0; index < src.length; index++) {
+                    int mask = alpha[index] & 0xff;
+                    if (mask == 0) {
+                        dst[index] = 0;
+                    } else if (mask == 255) {
+                        dst[index] = src[index];
+                    } else {
+                        int value = src[index];
+                        int outAlpha = ((value >>> 24) * mask + 127) / 255;
+                        dst[index] = (outAlpha << 24) | (value & 0xffffff);
+                    }
                 }
-            } finally {
-                graphics.dispose();
+                if (borderIndices != null) {
+                    for (int index = 0; index < borderIndices.length; index++) {
+                        int pixelIndex = borderIndices[index];
+                        int overlay = borderArgb[index];
+                        int sa = overlay >>> 24;
+                        if (sa == 255) {
+                            dst[pixelIndex] = overlay;
+                        } else {
+                            int under = dst[pixelIndex];
+                            int da = under >>> 24;
+                            if (da == 0) {
+                                dst[pixelIndex] = overlay;
+                            } else {
+                                int daRem = (da * (255 - sa) + 127) / 255;
+                                int outA = sa + daRem;
+                                int sr = (overlay >> 16) & 255;
+                                int sg = (overlay >> 8) & 255;
+                                int sb = overlay & 255;
+                                int dr = (under >> 16) & 255;
+                                int dg = (under >> 8) & 255;
+                                int db = under & 255;
+                                int r = (sr * sa + dr * daRem + outA / 2) / outA;
+                                int g = (sg * sa + dg * daRem + outA / 2) / outA;
+                                int b = (sb * sa + db * daRem + outA / 2) / outA;
+                                dst[pixelIndex] = (outA << 24) | (r << 16) | (g << 8) | b;
+                            }
+                        }
+                    }
+                }
+                dirty = false;
             }
             target.drawImage(rounded, destination.x, destination.y, null);
         }

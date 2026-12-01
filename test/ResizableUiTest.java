@@ -23,6 +23,7 @@ public final class ResizableUiTest {
         stagingRgbAndReuse();
         componentTranslationAndAlpha();
         frameClearingAndGraphicsIsolation();
+        retainedPanelsAndSubregionOverwrite();
         System.out.println("ResizableUiTest passed");
     }
 
@@ -283,6 +284,32 @@ public final class ResizableUiTest {
         check(target.getTransform().equals(transform) && target.getClipBounds().equals(clip)
                 && target.getComposite().equals(AlphaComposite.Src), "presentation restores the caller's graphics state");
         target.dispose();
+    }
+
+    private static void retainedPanelsAndSubregionOverwrite() {
+        ClientLayout layout = ClientLayout.create(true, 1280, 800);
+        ResizableUi ui = new ResizableUi(layout, 1280, 800);
+        ui.beginFrame();
+        int[] base = new int[layout.chatboxBlock.width * layout.chatboxBlock.height];
+        Arrays.fill(base, 0x334455);
+        ui.drawPixels(base, layout.chatboxBlock.width, layout.chatboxBlock.height,
+                layout.chatboxBlock, ClientLayout.AREA_CHATBOX, ClientLayout.OPAQUE);
+        BufferedImage first = render(ui, 1280, 800);
+        BufferedImage second = render(ui, 1280, 800);
+        check(first.getRGB(layout.chatboxBlock.x + 40, layout.chatboxBlock.y + 40) == 0xff334455
+                        && second.getRGB(layout.chatboxBlock.x + 40, layout.chatboxBlock.y + 40) == 0xff334455,
+                "unchanged panels retain their masked pixels across repeated presentations");
+
+        int[] patch = new int[10 * 10];
+        Arrays.fill(patch, 0x667788);
+        Rectangle sub = new Rectangle(layout.chatboxBlock.x + 60, layout.chatboxBlock.y + 40, 10, 10);
+        ui.drawPixels(patch, 10, 10, sub, ClientLayout.AREA_CHATBOX, 128);
+        ui.drawPixels(patch, 10, 10, sub, ClientLayout.AREA_CHATBOX, 128);
+        BufferedImage updated = render(ui, 1280, 800);
+        check((updated.getRGB(sub.x + 2, sub.y + 2) >>> 24) == 128,
+                "redrawing a translucent sub-region overwrites alpha without double-blending");
+        check(updated.getRGB(layout.chatboxBlock.x + 40, layout.chatboxBlock.y + 40) == 0xff334455,
+                "updating a sub-region preserves surrounding frame pixels");
     }
 
     private static BufferedImage render(ResizableUi ui, int width, int height) {

@@ -21,6 +21,13 @@ public class JagImageProducer {
         pixels = image.pixels;
         pushPixels();
     }
+    public JagImageProducer(BufferedImage sharedBuffer) {
+        this.width = sharedBuffer.width; this.height = sharedBuffer.height;
+        image = sharedBuffer;
+        pixels = sharedBuffer.pixels;
+        pushPixels();
+    }
+    public boolean sharesImage(BufferedImage buffer) { return buffer != null && image == buffer && pixels == image.pixels; }
     public void pushPixels() { Drawable.putPixels(width, height, pixels); }
     public void flipBuffer() { if (pixels != image.pixels) System.arraycopy(pixels, 0, image.pixels, 0, image.pixels.length); }
     public void drawImage(int x, int y, Graphics graphics) { flipBuffer(); graphics.drawImage(image, x, y, null); }
