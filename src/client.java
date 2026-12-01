@@ -799,16 +799,26 @@ public class client extends JagApplet {
             return true;
         }
         if (input.equals("::renderthreads") || input.startsWith("::renderthreads ")) {
+            String argument = input.substring("::renderthreads".length()).trim();
             try {
-                int threads = Integer.parseInt(input.substring("::renderthreads".length()).trim());
-                if (threads < 0 || threads > ParallelRasterizer.MAX_THREADS)
-                    throw new IllegalArgumentException();
-                ParallelRasterizer.setThreadCount(threads);
-                saveClientPreference("renderThreads", threads);
-                pushMessage("", (byte) -123, "Render threads: " + ParallelRasterizer.getThreadCount() + ".", 0);
+                if (argument.equalsIgnoreCase("auto")) {
+                    int threads = ParallelRasterizer.autoThreadCount();
+                    ParallelRasterizer.setThreadCount(threads);
+                    saveClientPreference("renderThreads", "auto");
+                    pushMessage("", (byte) -123,
+                            "Render threads: auto (" + ParallelRasterizer.getThreadCount() + ").", 0);
+                } else {
+                    int threads = Integer.parseInt(argument);
+                    if (threads < 0 || threads > ParallelRasterizer.MAX_THREADS)
+                        throw new IllegalArgumentException();
+                    ParallelRasterizer.setThreadCount(threads);
+                    saveClientPreference("renderThreads", threads);
+                    pushMessage("", (byte) -123, "Render threads: " + ParallelRasterizer.getThreadCount() + ".", 0);
+                }
             } catch (IllegalArgumentException exception) {
                 pushMessage("", (byte) -123,
-                        "Usage: ::renderthreads 0.." + ParallelRasterizer.MAX_THREADS + " (0 or 1 uses one thread)", 0);
+                        "Usage: ::renderthreads auto | 0.." + ParallelRasterizer.MAX_THREADS
+                                + " (0 or 1 uses one thread)", 0);
             }
             return true;
         }

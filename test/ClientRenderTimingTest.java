@@ -336,6 +336,13 @@ public final class ClientRenderTimingTest {
                 check(game.handleClientCommand(command), "missing distance is handled locally");
             }
             check(game.outBuffer.position == 0, "performance commands send no server packets");
+            check(game.handleClientCommand("::renderthreads auto"),
+                    "automatic render-worker selection is handled locally");
+            check(ParallelRasterizer.getThreadCount() == ParallelRasterizer.autoThreadCount(),
+                    "automatic render-worker selection resolves to available virtual cores");
+            check(luna.ClientConfigurationFixture.read(luna.ClientConfiguration.get().path())
+                            .getProperty("renderThreads").equals("auto"),
+                    "automatic render-worker mode persists as auto");
             for (int threads : new int[] {0, 1, 2, 4, 8, 16}) {
                 check(game.handleClientCommand("::renderthreads " + threads),
                         "render-worker selection is handled locally");

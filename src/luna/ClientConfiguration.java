@@ -41,6 +41,7 @@ public final class ClientConfiguration {
         values.putIfAbsent("rememberUsername", "false");
         values.putIfAbsent("lastUsername", "");
         values.putIfAbsent("loginMusicEnabled", "true");
+        values.putIfAbsent("renderThreads", "auto");
         validate();
     }
 
@@ -177,6 +178,21 @@ public final class ClientConfiguration {
         throw invalid(key, "must be between " + minimum + " and " + maximum);
     }
 
+    /**
+     * Returns the configured raster thread count, or {@code -1} when set to {@code auto}.
+     */
+    public int renderThreads(int maximum) {
+        String value = string("renderThreads");
+        if (value.equalsIgnoreCase("auto")) return -1;
+        try {
+            int parsed = Integer.parseInt(value);
+            if (parsed >= 0 && parsed <= maximum) return parsed;
+        } catch (NumberFormatException exception) {
+            // The error names the setting without echoing its contents.
+        }
+        throw invalid("renderThreads", "must be auto or an integer between 0 and " + maximum);
+    }
+
     public BigInteger rsaModulus() {
         return publicInteger("rsaModulus");
     }
@@ -311,7 +327,7 @@ public final class ClientConfiguration {
         for (String key : List.of("width", "defaultWidth")) integer(key, 765, 32768);
         for (String key : List.of("height", "defaultHeight")) integer(key, 503, 32768);
         integer("targetFps", 1, 1000);
-        integer("renderThreads", 0, 16);
+        renderThreads(16);
         integer("drawDistance", 0, 27);
         integer("brightness", 1, 4);
         integer("musicVolume", 0, 4);

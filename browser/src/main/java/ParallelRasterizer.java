@@ -24,6 +24,10 @@ public final class ParallelRasterizer {
         return 1;
     }
 
+    static int autoThreadCount() {
+        return 1;
+    }
+
     public static boolean isActive() {
         return false;
     }

@@ -16,7 +16,7 @@ import java.util.concurrent.atomic.AtomicInteger;
 public final class ParallelRasterizer {
 
     static final int MAX_THREADS = 16;
-    public static final int DEFAULT_THREAD_COUNT = luna.ClientConfiguration.get().integer("renderThreads", 0, MAX_THREADS);
+    public static final int DEFAULT_THREAD_COUNT = resolveDefaultThreadCount();
     public static final int MIN_PARALLEL_PIXELS = 900 * 600;
     private static final int TYPE_GOURAUD_SPAN = 1;
     private static final int TYPE_FLAT_SPAN = 2;
@@ -60,6 +60,18 @@ public final class ParallelRasterizer {
     }
 
     private ParallelRasterizer() {
+    }
+
+    /**
+     * Resolves {@code renderThreads=auto} to available virtual cores, clamped to {@code 1..MAX_THREADS}.
+     */
+    static int autoThreadCount() {
+        return Math.max(1, Math.min(MAX_THREADS, Runtime.getRuntime().availableProcessors()));
+    }
+
+    private static int resolveDefaultThreadCount() {
+        int configured = luna.ClientConfiguration.get().renderThreads(MAX_THREADS);
+        return configured < 0 ? autoThreadCount() : configured;
     }
 
     /**
