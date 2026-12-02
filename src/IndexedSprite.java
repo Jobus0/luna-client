@@ -159,6 +159,10 @@ public class IndexedSprite extends Drawable {
 	public void drawSprite(int x, int y) {
 		x += offsetX_1520;
 		y += offsetY_1521;
+		if (interfaceRaster != null) {
+			interfaceRaster.drawSprite(x, y, width_1518, height_1519, pixelColours_1517, pixels_1516, false, 256);
+			return;
+		}
 		int i1 = x + y * Drawable.width;
 		int j1 = 0;
 		int height_k1 = height_1519;

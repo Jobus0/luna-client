@@ -411,6 +411,7 @@ public class ItemDefinition {
 		int k1 = ThreeDimensionalCanvas.halfParentHeight;
 		int ai[] = ThreeDimensionalCanvas.lineOffsets;
 		int ai1[] = Drawable.pixels;
+		InterfaceRaster originalInterfaceRaster = Drawable.interfaceRaster;
 		int l1 = Drawable.width;
 		int i2 = Drawable.height;
 		int j2 = Drawable.startX;
@@ -484,6 +485,7 @@ public class ItemDefinition {
 		if (i == 0)
 			spriteCache.put(rgbSprite_112, k);
 		Drawable.putPixels(l1, i2, ai1);
+		Drawable.interfaceRaster = originalInterfaceRaster;
 		Drawable.recalcEdges(l2, j2, i3, k2, true);
 		ThreeDimensionalCanvas.halfParentWidth = j1;
 		ThreeDimensionalCanvas.halfParentHeight = k1;

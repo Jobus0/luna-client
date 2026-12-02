@@ -15,11 +15,13 @@ public class Drawable extends QueueNode {
 	public static int pixels[];
 	public static int width;
 	public static int height;
+	static InterfaceRaster interfaceRaster;
 
 	public Drawable() {
 	}
 
 	public static void putPixels(int width, int heíght, int pixels[]) {
+		interfaceRaster = null;
 		Drawable.pixels = pixels;
 		Drawable.width = width;
 		Drawable.height = heíght;
@@ -58,13 +60,17 @@ public class Drawable extends QueueNode {
     }
 
 	public static void clearScreen() {
-		int pixelsTotal = width * height;
+		int pixelsTotal = interfaceRaster == null ? width * height : interfaceRaster.width() * interfaceRaster.height();
 		for (int k = 0; k < pixelsTotal; k++) {
             pixels[k] = 0;
         }
 	}
 
 	public static void drawTransparentFullRect(int x, int y, int width, int height, int color, int opacity) {
+		if (interfaceRaster != null) {
+			interfaceRaster.fill(x, y, width, height, color, opacity);
+			return;
+		}
 		if (x < startX) {
 			width -= startX - x;
 			x = startX;
@@ -99,6 +105,10 @@ public class Drawable extends QueueNode {
 	}
 
 	public static void drawFullRect(int x, int y, int width, int height, int color) {
+		if (interfaceRaster != null) {
+			interfaceRaster.fill(x, y, width, height, color, 256);
+			return;
+		}
 		if (x < startX) {
 			width -= startX - x;
 			x = startX;
@@ -140,6 +150,10 @@ public class Drawable extends QueueNode {
 	}
 
 	public static void drawHorizontalLine(int color, int x, int y, int length) {
+		if (interfaceRaster != null) {
+			interfaceRaster.fill(x, y, length, 1, color, 256);
+			return;
+		}
 		if (y < startY || y >= endY) {
             return;
         }
@@ -157,6 +171,10 @@ public class Drawable extends QueueNode {
 	}
 
 	public static void drawTransparentHorizontalLine(int color, int x, int y, int length, int opacity) {
+		if (interfaceRaster != null) {
+			interfaceRaster.fill(x, y, length, 1, color, opacity);
+			return;
+		}
 		if (y < startY || y >= endY)
 			return;
 		if (x < startX) {
@@ -181,6 +199,10 @@ public class Drawable extends QueueNode {
 	}
 
 	public static void drawVerticalLine(int color, int x, int y, int length) {
+		if (interfaceRaster != null) {
+			interfaceRaster.fill(x, y, 1, length, color, 256);
+			return;
+		}
 		if (x < startX || x >= endX) {
             return;
         }
@@ -199,6 +221,10 @@ public class Drawable extends QueueNode {
 
 	// not obvious when knockout
 	public static void drawTransparentVerticalLine(int color, int x, int y, int length, int opacity) {
+		if (interfaceRaster != null) {
+			interfaceRaster.fill(x, y, 1, length, color, opacity);
+			return;
+		}
 		if (x < startX || x >= endX) {
             return;
         }

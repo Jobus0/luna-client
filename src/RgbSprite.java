@@ -168,6 +168,10 @@ public class RgbSprite extends Drawable {
 	public void method459(int y, int x) {
 		x += attrib_492;
 		y += attrib_1493;
+		if (interfaceRaster != null) {
+			interfaceRaster.drawSprite(x, y, width_1490, height_1491, pixels_1489, null, true, 256);
+			return;
+		}
 		int l = x + y * Drawable.width;
 		int i1 = 0;
 		int j1 = height_1491;
@@ -230,6 +234,10 @@ public class RgbSprite extends Drawable {
 		if (k >= 0)
 			return;
 		i += attrib_1493;
+		if (interfaceRaster != null) {
+			interfaceRaster.drawSprite(j, i, width_1490, height_1491, pixels_1489, null, false, 256);
+			return;
+		}
 		int l = j + i * Drawable.width;
 		int i1 = 0;
 		int j1 = height_1491;
@@ -316,6 +324,10 @@ public class RgbSprite extends Drawable {
 		int j1 = 0;
 		if (i != 0)
 			return;
+		if (interfaceRaster != null) {
+			interfaceRaster.drawSprite(j, k, width_1490, height_1491, pixels_1489, null, false, l);
+			return;
+		}
 		int k1 = height_1491;
 		int l1 = width_1490;
 		int i2 = Drawable.width - l1;

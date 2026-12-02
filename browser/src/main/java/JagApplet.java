@@ -246,6 +246,11 @@ public class JagApplet extends Applet implements Runnable {
 
     private void scroll(client game, int x, int y, int delta) {
         if (!game.isLoggedIn || game.layout == null) return;
+        GameCanvasSize size = game.canvasSize();
+        if (size != null && size.scaled()) {
+            x = size.renderX(x);
+            y = size.renderY(y);
+        }
         ClientLayout layout = game.layout;
         if (layout.chatbox.contains(x, y)) {
             if (game.anInt988 == -1 && game.chatboxInterfaceType == 0) {

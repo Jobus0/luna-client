@@ -313,6 +313,10 @@ public class JagFont extends Drawable {
 	}
 
 	public void drawGlyph_481(byte[] abyte0, int x, int y, int width, int height, int i1) {
+		if (interfaceRaster != null) {
+			interfaceRaster.drawGlyph(x, y, width, height, abyte0, i1, 256);
+			return;
+		}
 		int graphicsPixel = x + y * Drawable.width;
 		int remainingWidth = Drawable.width - width;
 		int characterPixelOffset = 0;
@@ -385,12 +389,15 @@ public class JagFont extends Drawable {
 	}
 
 	public void method483(int i, boolean flag, int j, byte abyte0[], int k, int l, int i1, int j1) {
+		if (!flag) return;
+		if (interfaceRaster != null) {
+			interfaceRaster.drawGlyph(i, k, i1, l, abyte0, j, j1);
+			return;
+		}
 		int k1 = i + k * Drawable.width;
 		int l1 = Drawable.width - i1;
 		int i2 = 0;
 		int j2 = 0;
-		if (!flag)
-			return;
 		if (k < Drawable.startY) {
 			int k2 = Drawable.startY - k;
 			l -= k2;

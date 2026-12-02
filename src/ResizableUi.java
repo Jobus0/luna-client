@@ -7,11 +7,12 @@ import java.awt.geom.Area;
 import java.awt.geom.RoundRectangle2D;
 import java.awt.image.BufferedImage;
 import java.awt.image.DataBufferInt;
+import java.util.Arrays;
 import java.util.HashMap;
 import java.util.Map;
 
 /**
- * Rounds the resizable panels while retaining their original dimensions, pixels and drawing coordinates.
+ * Composites resizable panels at their selected size and maps input back to their layout.
  *
  * @author lare96
  */
@@ -29,15 +30,21 @@ public final class ResizableUi {
     private final Panel inventory;
     private final Panel chatbox;
     private final Panel minimap;
+    private final GameCanvasSize canvas;
     private final Map<Long, BufferedImage> pixelImages = new HashMap<>();
 
     public ResizableUi(ClientLayout layout, int width, int height) {
-        if (width <= 0 || height <= 0) {
+        this(layout, GameCanvasSize.fit(width, height, 100));
+    }
+
+    ResizableUi(ClientLayout layout, GameCanvasSize canvas) {
+        if (canvas.displayWidth() <= 0 || canvas.displayHeight() <= 0) {
             throw new IllegalArgumentException("Expected positive window dimensions");
         }
-        inventoryBounds = new Rectangle(layout.inventoryBlock);
-        chatboxBounds = new Rectangle(layout.chatboxBlock);
-        minimapBounds = new Rectangle(layout.minimap);
+        this.canvas = canvas;
+        inventoryBounds = canvas.displayArea(layout.inventoryBlock);
+        chatboxBounds = canvas.displayArea(layout.chatboxBlock);
+        minimapBounds = canvas.displayArea(layout.minimap);
         inventory = new Panel(layout.inventoryBlock, inventoryBounds, CORNER_RADIUS, false, ResizableSidebar.enabled());
         chatbox = new Panel(layout.chatboxBlock, chatboxBounds, CORNER_RADIUS);
         minimap = new Panel(layout.minimap, minimapBounds, 12, ResizableMinimap.enabled());
@@ -94,7 +101,7 @@ public final class ResizableUi {
     }
 
     /**
-     * Copies each completed panel at its native size, without resampling any artwork or text.
+     * Presents each panel as a single image so its artwork, text and border scale together.
      */
     public void present(Graphics2D target) {
         Graphics2D graphics = (Graphics2D) target.create();
@@ -112,11 +119,12 @@ public final class ResizableUi {
      * Identifies the displayed panel beneath a screen coordinate, keeping its full control rectangle reserved.
      */
     public int panelAt(int screenX, int screenY) {
+        int x = canvas.renderX(screenX), y = canvas.renderY(screenY);
         if (inventoryBounds.contains(screenX, screenY) && (!ResizableSidebar.enabled()
-                || ResizableSidebar.contains(screenX - inventoryBounds.x, screenY - inventoryBounds.y))) return ClientLayout.AREA_INVENTORY;
+                || ResizableSidebar.contains(x - inventory.source.x, y - inventory.source.y))) return ClientLayout.AREA_INVENTORY;
         if (chatboxBounds.contains(screenX, screenY)) return ClientLayout.AREA_CHATBOX;
         if (minimapBounds.contains(screenX, screenY)
-                && (!ResizableMinimap.enabled() || ResizableMinimap.contains(screenX - minimapBounds.x, screenY - minimapBounds.y))) return MINIMAP;
+                && (!ResizableMinimap.enabled() || ResizableMinimap.contains(x - minimap.source.x, y - minimap.source.y))) return MINIMAP;
         return NONE;
     }
 
@@ -134,7 +142,7 @@ public final class ResizableUi {
      */
     public Point toLogical(int screenX, int screenY, int panelCode) {
         if (panelCode != NONE && panelCode != ClientLayout.AREA_VIEWPORT) panel(panelCode);
-        return new Point(screenX, screenY);
+        return new Point(canvas.renderX(screenX), canvas.renderY(screenY));
     }
 
     /**
@@ -142,7 +150,7 @@ public final class ResizableUi {
      */
     public Point toScreen(int logicalX, int logicalY, int panelCode) {
         if (panelCode != NONE && panelCode != ClientLayout.AREA_VIEWPORT) panel(panelCode);
-        return new Point(logicalX, logicalY);
+        return new Point(canvas.displayX(logicalX), canvas.displayY(logicalY));
     }
 
     private Panel panel(int code) {
@@ -163,6 +171,10 @@ public final class ResizableUi {
         private final BufferedImage image;
         private final BufferedImage mask;
         private final BufferedImage rounded;
+        private final InterfaceImageScaler scaler;
+        private final int[] imagePixels;
+        private final int[] previousPixels;
+        private boolean filteredReady;
         private final boolean circularMinimap;
 
         private Panel(Rectangle source, Rectangle destination, int topLeftRadius) {
@@ -180,6 +192,10 @@ public final class ResizableUi {
             image = new BufferedImage(source.width, source.height, BufferedImage.TYPE_INT_ARGB);
             rounded = new BufferedImage(source.width, source.height, BufferedImage.TYPE_INT_ARGB);
             mask = new BufferedImage(source.width, source.height, BufferedImage.TYPE_INT_ARGB);
+            boolean enlarged = destination.width != source.width || destination.height != source.height;
+            scaler = enlarged ? new InterfaceImageScaler(source.width, source.height, destination.width, destination.height, true) : null;
+            imagePixels = ((DataBufferInt) image.getRaster().getDataBuffer()).getData();
+            previousPixels = enlarged ? new int[imagePixels.length] : null;
             Graphics2D graphics = mask.createGraphics();
             try {
                 if (!cutSidebar) {
@@ -219,6 +235,21 @@ public final class ResizableUi {
         }
 
         private void present(Graphics2D target) {
+            if (scaler == null) {
+                applyMask();
+                target.drawImage(rounded, destination.x, destination.y, null);
+                return;
+            }
+            if (!filteredReady || !Arrays.equals(previousPixels, imagePixels)) {
+                applyMask();
+                scaler.scale(rounded);
+                System.arraycopy(imagePixels, 0, previousPixels, 0, imagePixels.length);
+                filteredReady = true;
+            }
+            target.drawImage(scaler.image(), destination.x, destination.y, null);
+        }
+
+        private void applyMask() {
             Graphics2D graphics = rounded.createGraphics();
             try {
                 graphics.setComposite(AlphaComposite.Src);
@@ -232,7 +263,6 @@ public final class ResizableUi {
             } finally {
                 graphics.dispose();
             }
-            target.drawImage(rounded, destination.x, destination.y, null);
         }
     }
 }

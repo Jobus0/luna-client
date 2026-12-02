@@ -147,8 +147,10 @@ tasks.register('generateSharedSources', Sync) {
                 updated.putAll(preferences);
                 new ClientConfiguration(path, updated, "");
                 StringBuilder output = new StringBuilder();
-                for (String key : PREFERENCES)
-                    output.append(preferenceLine(key, updated.getProperty(key))).append('\\n');
+                for (String key : PREFERENCES) {
+                    String value = updated.getProperty(key);
+                    if (value != null) output.append(preferenceLine(key, value)).append('\\n');
+                }
                 luna.browser.BrowserConfiguration.savePreferences(output.toString());
                 values.putAll(preferences);
         ''')

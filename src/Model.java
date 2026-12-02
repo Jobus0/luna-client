@@ -16,6 +16,7 @@ import java.util.Arrays;
  * </ul></p>
  */
 public class Model extends Entity {
+	static final int WIDGET_PROJECTION_SCALE = 512;
 
 	private static final int CLASSIC_FAR_CLIP = 3500;
 
@@ -2230,6 +2231,11 @@ public class Model extends Entity {
 	 * @param offsetZ    Translation along the Z-axis.
 	 */
 	public void viewportTransform(int pitch, int yaw, int roll, int viewPitch, int offsetX, int offsetY, int offsetZ) {
+		viewportTransform(pitch, yaw, roll, viewPitch, offsetX, offsetY, offsetZ, WIDGET_PROJECTION_SCALE);
+	}
+
+	void viewportTransform(int pitch, int yaw, int roll, int viewPitch, int offsetX, int offsetY, int offsetZ,
+			int projection) {
 		int centerX = ThreeDimensionalCanvas.halfParentWidth;
 		int centerY = ThreeDimensionalCanvas.halfParentHeight;
 
@@ -2284,10 +2290,9 @@ public class Model extends Entity {
 
 			// Perspective Projection
 			// Formula: screenPos = center + (worldPos * focalLength) / depth
-			// The value 512 (1 << 9) represents the focal length/field of view.
 			projectedZ[v] = z - viewZOffset;
-			projectedX[v] = centerX + (x << 9) / z;
-			projectedY[v] = centerY + (y << 9) / z;
+			projectedX[v] = centerX + (x * projection) / z;
+			projectedY[v] = centerY + (y * projection) / z;
 			if (textureVertexCount > 0) {
 				cameraX[v] = x;
 				cameraY[v] = y;

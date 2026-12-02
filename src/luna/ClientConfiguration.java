@@ -26,7 +26,8 @@ import java.util.Set;
  */
 public final class ClientConfiguration {
     private static final Set<String> PREFERENCES = Set.of("clientSize", "width", "height", "coloredGameMessages",
-            "targetFps", "renderThreads", "drawDistance", "showFps", "rememberUsername", "lastUsername", "loginMusicEnabled");
+            "targetFps", "renderThreads", "drawDistance", "showFps", "rememberUsername", "lastUsername",
+            "loginMusicEnabled", "resizableScale");
     private static String selectedFile;
     private static ClientConfiguration current;
 
@@ -158,6 +159,17 @@ public final class ClientConfiguration {
      */
     public String optionalString(String key, String fallback) {
         return values.getProperty(key, fallback);
+    }
+
+    /**
+     * Reads the saved resizable interface scale, defaulting to the original size.
+     */
+    public int resizableScale() {
+        return switch (optionalString("resizableScale", "100")) {
+            case "125" -> 125;
+            case "150" -> 150;
+            default -> 100;
+        };
     }
 
     public boolean bool(String key) {

@@ -588,13 +588,18 @@ public class client extends JagApplet {
      */
     public static final int REGULAR_WIDTH = 765, REGULAR_HEIGHT = 503;
 
+    private GameCanvasSize canvasSize;
+    private InterfaceRaster viewportInterfaceRaster;
+    private InterfaceImageScaler interfaceImageScaler;
+    private int resizableScale = ClientConfiguration.get().resizableScale();
+
     /**
      * Where each part of the client is drawn, rebuilt whenever the mode or window size changes
      */
     public ClientLayout layout = ClientLayout.create(false, REGULAR_WIDTH, REGULAR_HEIGHT);
 
     /**
-     * Separate presentation buffers for the rounded, native-sized resizable panels.
+     * Separate presentation buffers for the rounded resizable panels.
      */
     private ResizableUi resizableUi;
 
@@ -706,17 +711,19 @@ public class client extends JagApplet {
      */
     private void updateGameArea() {
         invalidateFramePresentation();
-        layout = ClientLayout.create(clientSize == 1, clientWidth, clientHeight);
-        resizableUi = layout.resizable ? new ResizableUi(layout, clientWidth, clientHeight) : null;
+        canvasSize = GameCanvasSize.fit(clientWidth, clientHeight, clientSize == 1 ? resizableScale : 100);
+        layout = ClientLayout.create(clientSize == 1, canvasSize.renderWidth(), canvasSize.renderHeight());
+        resizableUi = layout.resizable ? new ResizableUi(layout, canvasSize) : null;
+        viewportInterfaceRaster = canvasSize.scaled() ? new InterfaceRaster(canvasSize) : null;
         // the line offsets must match the width of the image that is drawn into
-        ThreeDimensionalCanvas.init3D(clientWidth, clientHeight);
+        ThreeDimensionalCanvas.init3D(canvasSize.renderWidth(), canvasSize.renderHeight());
         clientEntireOffsets = ThreeDimensionalCanvas.lineOffsets;
         ThreeDimensionalCanvas.init3D(ClientLayout.CHATBOX_WIDTH, ClientLayout.CHATBOX_HEIGHT);
         chatBoxOffsets = ThreeDimensionalCanvas.lineOffsets;
         ThreeDimensionalCanvas.init3D(ClientLayout.INVENTORY_WIDTH, ClientLayout.INVENTORY_HEIGHT);
         tabsOffsets = ThreeDimensionalCanvas.lineOffsets;
         // last, because init3D also sets the centre of the 3D view
-        ThreeDimensionalCanvas.init3D(layout.viewport.width, layout.viewport.height);
+        ThreeDimensionalCanvas.init3D(viewportWidth(), viewportHeight());
         gameViewportOffsets = ThreeDimensionalCanvas.lineOffsets;
 
         int ai[] = new int[9];
@@ -727,10 +734,11 @@ public class client extends JagApplet {
             ai[l8] = k9 * l9 >> 16;
         }
 
-        SceneGraph.preCalcFrustrumTable(ai, layout.viewport.width, layout.viewport.height, 500, 800, layout.resizable);
+        SceneGraph.preCalcFrustrumTable(ai, viewportWidth(), viewportHeight(), 500, 800, layout.resizable);
 
         // the context menu belongs to the old layout
         isContextMenuActive = false;
+        contextMenuImage = null;
         anInt1113 = 0;
         aBoolean1155 = false;
         aBoolean1127 = false;
@@ -744,13 +752,25 @@ public class client extends JagApplet {
         if (isLoggedIn) {
             // rebuild the game screen for the new layout, a full screen interface is redrawn at the new size
             super.imageProducer = null;
-            gameViewportImage = new JagImageProducer(layout.viewport.width, layout.viewport.height, getParentComponent());
+            gameViewportImage = new JagImageProducer(viewportWidth(), viewportHeight(), getParentComponent());
             Drawable.clearScreen();
             initUI();
         }
         // when not logged in the game screen is built on login, from the layout
         // the layout changed, so everything has to be drawn again (also removes leftovers of the old layout)
         shouldRenderUI = true;
+    }
+
+    GameCanvasSize canvasSize() {
+        return canvasSize;
+    }
+
+    private int viewportWidth() {
+        return layout.resizable && canvasSize != null ? canvasSize.displayWidth() : layout.viewport.width;
+    }
+
+    private int viewportHeight() {
+        return layout.resizable && canvasSize != null ? canvasSize.displayHeight() : layout.viewport.height;
     }
 
     /**
@@ -784,6 +804,25 @@ public class client extends JagApplet {
         }
         if (input.equals("::resize")) {
             toggleSize(1);
+            return true;
+        }
+        if (input.equals("::uiscale") || input.startsWith("::uiscale ")) {
+            int scale = switch (input.substring("::uiscale".length()).trim()) {
+                case "100" -> 100;
+                case "125" -> 125;
+                case "150" -> 150;
+                default -> 0;
+            };
+            if (scale == 0) {
+                pushMessage("", (byte) -123, "Usage: ::uiscale 100, 125, or 150", 0);
+            } else {
+                if (resizableScale != scale) {
+                    resizableScale = scale;
+                    saveClientPreference("resizableScale", scale);
+                    if (clientSize == 1) updateGameArea();
+                }
+                pushMessage("", (byte) -123, "Resizable interface scale: " + scale + "%.", 0);
+            }
             return true;
         }
         if (input.equals("::defaultsize")) {
@@ -882,7 +921,7 @@ public class client extends JagApplet {
     @Override
     protected void updateMouseInput() {
         super.updateMouseInput();
-        if (!isLoggedIn || anInt1053 != -1 || resizableUi == null) {
+        if (!isLoggedIn || resizableUi == null) {
             return;
         }
         int dragArea = anInt1113 == 0 ? ResizableUi.NONE
@@ -908,7 +947,7 @@ public class client extends JagApplet {
      * Keeps viewport text above the displayed chat panel, without scaling world overlays.
      */
     private int privateChatY() {
-        return resizableUi == null ? layout.privateChatY : resizableUi.privateChatY();
+        return layout.resizable ? layout.chatboxBlock.y - 28 : layout.privateChatY;
     }
 
     /**
@@ -3974,8 +4013,8 @@ public class client extends JagApplet {
         if (anInt1146 == 0 && anInt1171 == 0) {
             rightClickOptions[anInt1183] = "Walk here";
             anIntArray981[anInt1183] = 14;
-            anIntArray979[anInt1183] = super.mouseX;
-            anIntArray980[anInt1183] = super.mouseY;
+            anIntArray979[anInt1183] = viewportInterfaceRaster == null ? super.mouseX : super.screenMouseX;
+            anIntArray980[anInt1183] = viewportInterfaceRaster == null ? super.mouseY : super.screenMouseY;
             anInt1183++;
         }
         int i = -1;
@@ -6107,7 +6146,7 @@ public class client extends JagApplet {
                     drawContextMenu();
                 }
             }
-            super.imageProducer.drawImage(0, 0, super.graphics);
+            drawInterfaceImage(super.imageProducer, 0, 0, super.graphics);
             ClientPerformance.end(ClientPerformance.UI, interfaceStarted);
             return;
         }
@@ -6398,6 +6437,22 @@ public class client extends JagApplet {
         setPanelAlpha(alpha);
         panel.drawImage(area, super.graphics);
         setPanelAlpha(ClientLayout.OPAQUE);
+    }
+
+    private void drawInterfaceImage(JagImageProducer image, int x, int y, Graphics graphics) {
+        if (viewportInterfaceRaster == null) {
+            image.drawImage(x, y, graphics);
+            return;
+        }
+        int left = canvasSize.displayX(x);
+        int top = canvasSize.displayY(y);
+        int width = canvasSize.displayX(x + image.width) - left;
+        int height = canvasSize.displayY(y + image.height) - top;
+        if (interfaceImageScaler == null || !interfaceImageScaler.fits(image.width, image.height, width, height)) {
+            interfaceImageScaler = new InterfaceImageScaler(image.width, image.height, width, height, false);
+        }
+        interfaceImageScaler.scale(image.pixels);
+        graphics.drawImage(interfaceImageScaler.image(), left, top, null);
     }
 
     /**
@@ -8660,8 +8715,10 @@ public class client extends JagApplet {
         int i1 = 15 * anInt1183 + 21;
         if (anInt1053 != -1) {
             anInt1304 = ClientLayout.AREA_VIEWPORT;
-            anInt1305 = Math.max(0, Math.min(super.anInt29 - j / 2, clientWidth - j));
-            anInt1306 = Math.max(0, Math.min(super.anInt30, clientHeight - i1 - 1));
+            int width = layout.resizable ? layout.viewport.width : clientWidth;
+            int height = layout.resizable ? layout.viewport.height : clientHeight;
+            anInt1305 = Math.max(0, Math.min(super.anInt29 - j / 2, width - j));
+            anInt1306 = Math.max(0, Math.min(super.anInt30, height - i1 - 1));
             anInt1307 = j;
             anInt1308 = i1 + 1;
             isContextMenuActive = true;
@@ -8727,11 +8784,21 @@ public class client extends JagApplet {
     }
 
     public void draw3dScreen() {
+        InterfaceRaster raster = viewportInterfaceRaster;
+        if (raster != null) raster.bind(gameViewportImage.pixels);
         drawPrivateChat();
-        if (anInt1023 == 1)
-            aClass50_Sub1_Sub1_Sub1Array896[anInt1022 / 100].method461(anInt1021 - 8 - layout.viewport.y, anInt1020 - 8 - layout.viewport.x, -488);
-        if (anInt1023 == 2)
-            aClass50_Sub1_Sub1_Sub1Array896[4 + anInt1022 / 100].method461(anInt1021 - 8 - layout.viewport.y, anInt1020 - 8 - layout.viewport.x, -488);
+        if (anInt1023 == 1 || anInt1023 == 2) {
+            int x = anInt1020 - layout.viewport.x;
+            int y = anInt1021 - layout.viewport.y;
+            if (raster != null) {
+                x = raster.x(x);
+                y = raster.y(y);
+                gameViewportImage.pushPixels();
+            }
+            int sprite = (anInt1023 == 2 ? 4 : 0) + anInt1022 / 100;
+            aClass50_Sub1_Sub1_Sub1Array896[sprite].method461(y - 8, x - 8, -488);
+            if (raster != null) raster.bind(gameViewportImage.pixels);
+        }
         if (walkableInterfaceId != -1) {
             updateInterfaceAnimations(anInt951, walkableInterfaceId);
             JagInterface overlay = JagInterface.forId(walkableInterfaceId);
@@ -9522,11 +9589,14 @@ public class client extends JagApplet {
                 outBuffer.putShortAdded(id);
             }
         }
-        if (i1 == 14)
-            if (!isContextMenuActive)
-                sceneGraph.method279(0, super.anInt29 - layout.viewport.x, super.anInt30 - layout.viewport.y);
-            else
-                sceneGraph.method279(0, slot - layout.viewport.x, interfaceId - layout.viewport.y);
+        if (i1 == 14) {
+            int x = slot, y = interfaceId;
+            if (!isContextMenuActive) {
+                x = viewportInterfaceRaster == null ? super.anInt29 : super.screenClickX;
+                y = viewportInterfaceRaster == null ? super.anInt30 : super.screenClickY;
+            }
+            sceneGraph.method279(0, x - layout.viewport.x, y - layout.viewport.y);
+        }
         if (i1 == 903) {
             outBuffer.putOpcode(1);
             outBuffer.putShort(id);
@@ -10337,7 +10407,7 @@ public class client extends JagApplet {
         Drawable.clearScreen();
         mapback_1186.drawSprite(0, 0);
         inventoryImage = new JagImageProducer(190, 261, getParentComponent());
-        gameViewportImage = new JagImageProducer(layout.viewport.width, layout.viewport.height, getParentComponent());
+        gameViewportImage = new JagImageProducer(viewportWidth(), viewportHeight(), getParentComponent());
         Drawable.clearScreen();
         chatboxButtons = new JagImageProducer(496, 50, getParentComponent());
         aClass18_1109 = new JagImageProducer(269, 37, getParentComponent());
@@ -10427,8 +10497,9 @@ public class client extends JagApplet {
         if (gameViewportImage != null) {
             gameViewportImage.pushPixels();
             ThreeDimensionalCanvas.lineOffsets = gameViewportOffsets;
-            int centerX = layout.resizable ? gameViewportImage.width / 2 : 256;
-            int j = layout.resizable ? (gameViewportImage.height + fontChatboxButtons.anInt1506) / 2 : 151;
+            if (viewportInterfaceRaster != null) viewportInterfaceRaster.bind(gameViewportImage.pixels);
+            int centerX = layout.resizable ? layout.viewport.width / 2 : 256;
+            int j = layout.resizable ? (layout.viewport.height + fontChatboxButtons.anInt1506) / 2 : 151;
             if (s != null)
                 j -= 7;
             fontChatboxButtons.drawHorizontallyCenteredString(centerX + 1, j, 0, s1);
@@ -10438,6 +10509,7 @@ public class client extends JagApplet {
                 fontChatboxButtons.drawHorizontallyCenteredString(centerX + 1, j, 0, s);
                 fontChatboxButtons.drawHorizontallyCenteredString(centerX, j - 1, 0xffffff, s);
             }
+            if (viewportInterfaceRaster != null) gameViewportImage.pushPixels();
             gameViewportImage.drawImage(layout.viewport, super.graphics);
             presentBackBuffer();
             return;
@@ -10459,7 +10531,8 @@ public class client extends JagApplet {
                 fontChatboxButtons.drawHorizontallyCenteredString(383, k, 0, s);
                 fontChatboxButtons.drawHorizontallyCenteredString(382, k - 1, 0xffffff, s);
             }
-            super.imageProducer.drawImage(0, 0, super.graphics);
+            if (isLoggedIn) drawInterfaceImage(super.imageProducer, 0, 0, super.graphics);
+            else super.imageProducer.drawImage(0, 0, super.graphics);
             presentBackBuffer();
         }
     }
@@ -10625,6 +10698,7 @@ public class client extends JagApplet {
      */
     private void drawContextMenuOverlay() {
         int[] previousPixels = Drawable.pixels;
+        InterfaceRaster previousRaster = Drawable.interfaceRaster;
         int previousWidth = Drawable.width;
         int previousHeight = Drawable.height;
         int previousStartX = Drawable.startX;
@@ -10641,7 +10715,7 @@ public class client extends JagApplet {
             Graphics2D graphics = (Graphics2D) super.graphics.create();
             try {
                 graphics.setComposite(AlphaComposite.SrcOver);
-                contextMenuImage.drawImage(contextAreaX() + anInt1305, contextAreaY() + anInt1306, graphics);
+                drawInterfaceImage(contextMenuImage, contextAreaX() + anInt1305, contextAreaY() + anInt1306, graphics);
             } finally {
                 graphics.dispose();
             }
@@ -10649,6 +10723,7 @@ public class client extends JagApplet {
             contextMenuOverlayDrawn = !layout.resizable;
         } finally {
             Drawable.putPixels(previousWidth, previousHeight, previousPixels);
+            Drawable.interfaceRaster = previousRaster;
             Drawable.recalcEdges(previousStartY, previousStartX, previousEndY, previousEndX, true);
         }
     }
@@ -11774,6 +11849,10 @@ public class client extends JagApplet {
                             int color = ThreeDimensionalCanvas.anIntArray1548[class50_sub1_sub4_sub4.faceColorsA[0]];
                             Drawable.drawTransparentFullRect(0, 0, layout.viewport.width, layout.viewport.height,
                                     color, 256 - transparency);
+                        } else if (Drawable.interfaceRaster != null) {
+                            Drawable.interfaceRaster.drawModel(class50_sub1_sub4_sub4,
+                                    ThreeDimensionalCanvas.halfParentWidth, ThreeDimensionalCanvas.halfParentHeight,
+                                    class13_1.anInt252, class13_1.anInt253, k5, j6);
                         } else {
                             class50_sub1_sub4_sub4.viewportTransform(0, class13_1.anInt253, 0, class13_1.anInt252, 0, k5, j6);
                         }
@@ -12005,7 +12084,9 @@ public class client extends JagApplet {
         chatboxButtons = null;
         aClass18_1109 = null;
         aClass18_1110 = null;
-        super.imageProducer = new JagImageProducer(clientWidth, clientHeight, getParentComponent());
+        int width = isLoggedIn && layout.resizable ? layout.viewport.width : clientWidth;
+        int height = isLoggedIn && layout.resizable ? layout.viewport.height : clientHeight;
+        super.imageProducer = new JagImageProducer(width, height, getParentComponent());
         shouldRenderUI = true;
     }
 
@@ -12300,6 +12381,8 @@ public class client extends JagApplet {
         }
 
         int l2 = ThreeDimensionalCanvas.anInt1547;
+        gameViewportImage.pushPixels();
+        ThreeDimensionalCanvas.lineOffsets = gameViewportOffsets;
         Model.isPickingEnabled = resizableUi == null
                 || resizableUi.panelAt(super.screenMouseX, super.screenMouseY) == ResizableUi.NONE;
         Model.hoveredCount = 0;
@@ -12320,6 +12403,7 @@ public class client extends JagApplet {
         ClientPerformance.end(ClientPerformance.TEXTURES, textureStarted);
         overlayStarted = ClientPerformance.begin(ClientPerformance.OVERLAYS);
         draw3dScreen();
+        if (viewportInterfaceRaster != null) gameViewportImage.pushPixels();
         ClientPerformance.end(ClientPerformance.OVERLAYS, overlayStarted);
         long copyStarted = ClientPerformance.begin(ClientPerformance.FRAMEBUFFER_COPY);
         gameViewportImage.drawImage(layout.viewport, super.graphics);
