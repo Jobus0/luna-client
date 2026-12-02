@@ -244,8 +244,8 @@ public final class ParallelRasterizer {
     }
 
     static boolean recordTextureTriangle(int[] pixels, int[] texels, int yA, int yB, int yC, int xA, int xB, int xC,
-                                         int cA, int cB, int cC, int j2, int k2, int l2, int i3, int j3,
-                                         int k3, int l3, int i4, int j4) {
+                                         int cA, int cB, int cC,
+                                         int u0, int dux, int duy, int v0, int dvx, int dvy, int w0, int dwx, int dwy) {
         Frame current = frame;
         if (current == null || !validFrame(current, pixels)) return false;
         int minY = Math.min(yA, Math.min(yB, yC));
@@ -279,15 +279,15 @@ public final class ParallelRasterizer {
         data[at + 8] = cA;
         data[at + 9] = cB;
         data[at + 10] = cC;
-        data[at + 11] = j2;
-        data[at + 12] = k2;
-        data[at + 13] = l2;
-        data[at + 14] = i3;
-        data[at + 15] = j3;
-        data[at + 16] = k3;
-        data[at + 17] = l3;
-        data[at + 18] = i4;
-        data[at + 19] = j4;
+        data[at + 11] = u0;
+        data[at + 12] = dux;
+        data[at + 13] = duy;
+        data[at + 14] = v0;
+        data[at + 15] = dvx;
+        data[at + 16] = dvy;
+        data[at + 17] = w0;
+        data[at + 18] = dwx;
+        data[at + 19] = dwy;
         appendToBands(firstBand, lastBand, at);
         current.pending = true;
         return true;

@@ -1157,9 +1157,6 @@ public class ThreeDimensionalCanvas extends Drawable {
 									   int l2, int i3, int j3, int k3, int l3, int i4, int j4, int k4) {
 		int ai[] = getTexels(k4);
 		aBoolean1529 = !aBooleanArray1541[k4];
-		if (ParallelRasterizer.recordTextureTriangle(Drawable.pixels, ai, i, j, k, l, i1, j1, k1, l1, i2,
-				j2, k2, l2, i3, j3, k3, l3, i4, j4))
-			return;
 		k2 = j2 - k2;
 		j3 = i3 - j3;
 		i4 = l3 - i4;
@@ -1175,6 +1172,9 @@ public class ThreeDimensionalCanvas extends Drawable {
 		int j6 = j3 * l2 - k2 * k3 << 14;
 		int k6 = i4 * k3 - j3 * j4 << 8;
 		int l6 = k2 * j4 - i4 * l2 << 5;
+		if (ParallelRasterizer.recordTextureTriangle(Drawable.pixels, ai, i, j, k, l, i1, j1, k1, l1, i2,
+				l4, i5, j5, k5, l5, i6, j6, k6, l6))
+			return;
 		int i7 = 0;
 		int j7 = 0;
 		if (j != i) {

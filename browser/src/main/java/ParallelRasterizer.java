@@ -57,8 +57,8 @@ public final class ParallelRasterizer {
     }
 
     static boolean recordTextureTriangle(int[] pixels, int[] texels, int yA, int yB, int yC, int xA, int xB, int xC,
-                                         int cA, int cB, int cC, int j2, int k2, int l2, int i3, int j3,
-                                         int k3, int l3, int i4, int j4) {
+                                         int cA, int cB, int cC,
+                                         int u0, int dux, int duy, int v0, int dvx, int dvy, int w0, int dwx, int dwy) {
         return false;
     }
 

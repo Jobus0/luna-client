@@ -271,24 +271,7 @@ final class SpanRasterizer {
     void textureTriangle(int[] pixels, int[] texels, int minY, int maxY,
                          int yA, int yB, int yC, int xA, int xB, int xC,
                          int cA, int cB, int cC,
-                         int txO, int txM, int txN, int tyO, int tyM, int tyN,
-                         int tzO, int tzM, int tzN) {
-        int dxM = txO - txM;
-        int dyM = tyO - tyM;
-        int dzM = tzO - tzM;
-        int dxN = txN - txO;
-        int dyN = tyN - tyO;
-        int dzN = tzN - tzO;
-        int u0 = dxN * tyO - dyN * txO << 14;
-        int dux = dyN * tzO - dzN * tyO << 8;
-        int duy = dzN * txO - dxN * tzO << 5;
-        int v0 = dxM * tyO - dyM * txO << 14;
-        int dvx = dyM * tzO - dzM * tyO << 8;
-        int dvy = dzM * txO - dxM * tzO << 5;
-        int w0 = dyM * dxN - dxM * dyN << 14;
-        int dwx = dzM * dyN - dyM * dzN << 8;
-        int dwy = dxM * dzN - dzM * dxN << 5;
-
+                         int u0, int dux, int duy, int v0, int dvx, int dvy, int w0, int dwx, int dwy) {
         int dxAB = 0;
         int dcAB = 0;
         if (yB != yA) {
