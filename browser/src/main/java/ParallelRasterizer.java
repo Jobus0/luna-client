@@ -7,19 +7,24 @@ public final class ParallelRasterizer {
 
     public static final int DEFAULT_THREAD_COUNT = 1;
     public static final int MIN_PARALLEL_PIXELS = 900 * 600;
-    static final int CLIPPED = 4;
-    static final int JAGGED = 8;
-    static final int LOW_MEMORY = 16;
-    static final int OPAQUE_TEXTURE = 32;
+    static final int MAX_THREADS = 16;
+    static final int CLIPPED = 8;
+    static final int JAGGED = 16;
+    static final int LOW_MEMORY = 32;
+    static final int OPAQUE_TEXTURE = 64;
 
     private ParallelRasterizer() {
     }
 
     public static void setThreadCount(int threads) {
-        if (threads < 0 || threads > 4) throw new IllegalArgumentException("Invalid raster thread count");
+        if (threads < 0 || threads > MAX_THREADS) throw new IllegalArgumentException("Invalid raster thread count");
     }
 
     public static int getThreadCount() {
+        return 1;
+    }
+
+    static int autoThreadCount() {
         return 1;
     }
 
@@ -40,6 +45,21 @@ public final class ParallelRasterizer {
     }
 
     public static void shutdown() {
+    }
+
+    static boolean recordGouraudTriangle(int[] pixels, int yA, int yB, int yC, int xA, int xB, int xC,
+                                         int cA, int cB, int cC) {
+        return false;
+    }
+
+    static boolean recordFlatTriangle(int[] pixels, int yA, int yB, int yC, int xA, int xB, int xC, int color) {
+        return false;
+    }
+
+    static boolean recordTextureTriangle(int[] pixels, int[] texels, int yA, int yB, int yC, int xA, int xB, int xC,
+                                         int cA, int cB, int cC, int j2, int k2, int l2, int i3, int j3,
+                                         int k3, int l3, int i4, int j4) {
+        return false;
     }
 
     static boolean recordGouraud(int[] pixels, int i, int j, int k, int l, int i1, int j1, int k1) {
