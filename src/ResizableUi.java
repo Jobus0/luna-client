@@ -174,7 +174,7 @@ public final class ResizableUi {
         private final InterfaceImageScaler scaler;
         private final int[] imagePixels;
         private final int[] previousPixels;
-        private boolean filteredReady;
+        private boolean compositeReady;
         private final boolean circularMinimap;
 
         private Panel(Rectangle source, Rectangle destination, int topLeftRadius) {
@@ -195,7 +195,7 @@ public final class ResizableUi {
             boolean enlarged = destination.width != source.width || destination.height != source.height;
             scaler = enlarged ? new InterfaceImageScaler(source.width, source.height, destination.width, destination.height, true) : null;
             imagePixels = ((DataBufferInt) image.getRaster().getDataBuffer()).getData();
-            previousPixels = enlarged ? new int[imagePixels.length] : null;
+            previousPixels = new int[imagePixels.length];
             Graphics2D graphics = mask.createGraphics();
             try {
                 if (!cutSidebar) {
@@ -225,28 +225,19 @@ public final class ResizableUi {
         }
 
         private void clear() {
-            Graphics2D graphics = image.createGraphics();
-            try {
-                graphics.setComposite(AlphaComposite.Clear);
-                graphics.fillRect(0, 0, image.getWidth(), image.getHeight());
-            } finally {
-                graphics.dispose();
-            }
+            Arrays.fill(imagePixels, 0);
         }
 
         private void present(Graphics2D target) {
-            if (scaler == null) {
+            if (!compositeReady || !Arrays.equals(previousPixels, imagePixels)) {
                 applyMask();
-                target.drawImage(rounded, destination.x, destination.y, null);
-                return;
-            }
-            if (!filteredReady || !Arrays.equals(previousPixels, imagePixels)) {
-                applyMask();
-                scaler.scale(rounded);
+                if (scaler != null) {
+                    scaler.scale(rounded);
+                }
                 System.arraycopy(imagePixels, 0, previousPixels, 0, imagePixels.length);
-                filteredReady = true;
+                compositeReady = true;
             }
-            target.drawImage(scaler.image(), destination.x, destination.y, null);
+            target.drawImage(scaler == null ? rounded : scaler.image(), destination.x, destination.y, null);
         }
 
         private void applyMask() {

@@ -2,7 +2,12 @@
 // Jad home page: http://www.kpdus.com/jad.html
 // Decompiler options: packimports(3) 
 
+import java.util.Arrays;
+
 public class ObjectDefinition {
+
+    private static final int LOW_MEMORY_MODEL_CACHE_SIZE = 40;
+    private static final int MODEL_CACHE_SIZE = 512;
 
     public ObjectDefinition() {
         anInt768 = -992;
@@ -17,7 +22,7 @@ public class ObjectDefinition {
     public boolean aBoolean759;
     public int anInt760;
     public int anInt761;
-    public static LruHashTable aClass33_762 = new LruHashTable(40);
+    public static LruHashTable aClass33_762 = new LruHashTable(MODEL_CACHE_SIZE);
     public int anIntArray763[];
     public int anInt764;
     public boolean aBoolean765;
@@ -32,12 +37,12 @@ public class ObjectDefinition {
     public boolean aBoolean774;
     public int anInt775;
     public String name;
-    public static int cachePos;
     public int varbitId;
     public static LruHashTable lruHashTable = new LruHashTable(500);
     public int anInt780;
     public int anInt781;
-    public static ObjectDefinition[] cache;
+    private static ObjectDefinition[] cache;
+    private static boolean cachedLowMemory;
     public byte[] description;
     public byte aByte784;
     public int anInt785;
@@ -67,16 +72,21 @@ public class ObjectDefinition {
     public boolean aBoolean810;
 
     public static ObjectDefinition forId(int id) {
-        for (int j = 0; j < 20; j++)
-            if (cache[j].id == id)
-                return cache[j];
+        if (cachedLowMemory != lowMemory) {
+            Arrays.fill(cache, null);
+            resetModelCache();
+        }
+        ObjectDefinition def = cache[id];
+        if (def != null) {
+            return def;
+        }
 
-        cachePos = (cachePos + 1) % 20;
-        ObjectDefinition def = cache[cachePos];
+        def = new ObjectDefinition();
         buf.position = indices[id];
         def.id = id;
         def.reset();
         def.init(buf);
+        cache[id] = def;
         return def;
     }
 
@@ -126,10 +136,21 @@ public class ObjectDefinition {
             pos += buf.getShort();
         }
 
-        cache = new ObjectDefinition[20];
-        for (int k = 0; k < 20; k++)
-            cache[k] = new ObjectDefinition();
+        cache = new ObjectDefinition[count];
+        if (lruHashTable == null) {
+            lruHashTable = new LruHashTable(500);
+        } else {
+            lruHashTable.clear();
+        }
+        resetModelCache();
+    }
 
+    private static void resetModelCache() {
+        if (aClass33_762 != null) {
+            aClass33_762.clear();
+        }
+        aClass33_762 = new LruHashTable(lowMemory ? LOW_MEMORY_MODEL_CACHE_SIZE : MODEL_CACHE_SIZE);
+        cachedLowMemory = lowMemory;
     }
 
     public Model method427(int i, int j, int k, int l) {

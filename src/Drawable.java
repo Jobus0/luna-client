@@ -2,6 +2,8 @@
 // Jad home page: http://www.kpdus.com/jad.html
 // Decompiler options: packimports(3) 
 
+import java.util.Arrays;
+
 public class Drawable extends QueueNode {
 
 	public static int startX;
@@ -61,9 +63,7 @@ public class Drawable extends QueueNode {
 
 	public static void clearScreen() {
 		int pixelsTotal = interfaceRaster == null ? width * height : interfaceRaster.width() * interfaceRaster.height();
-		for (int k = 0; k < pixelsTotal; k++) {
-            pixels[k] = 0;
-        }
+		Arrays.fill(pixels, 0, pixelsTotal, 0);
 	}
 
 	public static void drawTransparentFullRect(int x, int y, int width, int height, int color, int opacity) {
